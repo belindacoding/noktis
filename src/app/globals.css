@@ -1,26 +1,346 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-manrope);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+
+  /* ForexEdge custom colors */
+  --color-brand: var(--brand-primary);
+  --color-brand-hover: var(--brand-primary-hover);
+  --color-brand-light: var(--brand-light);
+  --color-brand-border: var(--brand-border);
+  --color-profit: var(--color-profit);
+  --color-profit-bg: var(--color-profit-bg);
+  --color-profit-border: var(--color-profit-border);
+  --color-loss: var(--color-loss);
+  --color-loss-bg: var(--color-loss-bg);
+  --color-loss-border: var(--color-loss-border);
+  --color-warning: var(--color-warning);
+  --color-warning-bg: var(--color-warning-bg);
+  --color-warning-border: var(--color-warning-border);
+  --color-info: var(--color-info);
+  --color-info-bg: var(--color-info-bg);
+  --color-info-border: var(--color-info-border);
+  --color-session-asian: var(--session-asian);
+  --color-session-london: var(--session-london);
+  --color-session-newyork: var(--session-newyork);
+  --color-session-overlap: var(--session-overlap);
+  --color-page: var(--bg-page);
+  --color-subtle: var(--bg-subtle);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-text-faint: var(--text-faint);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* ===== LIGHT MODE (Ivory) ===== */
+:root {
+  --radius: 0.625rem;
+
+  /* shadcn mapped to Obsidian & Ivory tokens */
+  --background: #FAFAF8;
+  --foreground: #111111;
+  --card: #ffffff;
+  --card-foreground: #111111;
+  --popover: #ffffff;
+  --popover-foreground: #111111;
+  --primary: #111111;
+  --primary-foreground: #ffffff;
+  --secondary: #F4F3F0;
+  --secondary-foreground: #111111;
+  --muted: #F4F3F0;
+  --muted-foreground: #888888;
+  --accent: #fdf8eb;
+  --accent-foreground: #111111;
+  --destructive: #dc2626;
+  --border: #e8e6e0;
+  --input: #F4F3F0;
+  --ring: #8a6d1b;
+
+  /* Charts */
+  --chart-1: #8a6d1b;
+  --chart-2: #16a34a;
+  --chart-3: #f59e0b;
+  --chart-4: #ef4444;
+  --chart-5: #3b82f6;
+
+  /* Sidebar */
+  --sidebar: #F4F3F0;
+  --sidebar-foreground: #444444;
+  --sidebar-primary: #8a6d1b;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #fdf8eb;
+  --sidebar-accent-foreground: #111111;
+  --sidebar-border: #e8e6e0;
+  --sidebar-ring: #8a6d1b;
+
+  /* ForexEdge brand tokens — Obsidian & Ivory */
+  --brand-primary: #8a6d1b;
+  --brand-primary-hover: #7a5f15;
+  --brand-light: #fdf8eb;
+  --brand-border: #eedfa3;
+
+  /* Semantic — Trading */
+  --color-profit: #16a34a;
+  --color-profit-bg: #f0fdf4;
+  --color-profit-border: #bbf7d0;
+  --color-loss: #dc2626;
+  --color-loss-bg: #fef2f2;
+  --color-loss-border: #fecaca;
+  --color-warning: #d97706;
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #fde68a;
+  --color-info: #3b82f6;
+  --color-info-bg: #eff6ff;
+  --color-info-border: #bfdbfe;
+
+  /* Sessions */
+  --session-asian: #8b5cf6;
+  --session-london: #3b82f6;
+  --session-newyork: #ef4444;
+  --session-overlap: #f59e0b;
+
+  /* Backgrounds */
+  --bg-page: #FAFAF8;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f8f8f5;
+  --bg-subtle: #F4F3F0;
+  --bg-input: #F4F3F0;
+
+  /* Borders */
+  --border-default: #e8e6e0;
+  --border-subtle: #f0eeea;
+  --border-focus: #8a6d1b;
+
+  /* Text */
+  --text-primary: #111111;
+  --text-secondary: #444444;
+  --text-muted: #888888;
+  --text-faint: #bbbbbb;
+  --text-placeholder: #cccccc;
+
+  /* Spacing */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+}
+
+/* ===== DARK MODE (Obsidian) ===== */
+.dark {
+  --background: #0C0C0C;
+  --foreground: #f0f0f0;
+  --card: #111111;
+  --card-foreground: #f0f0f0;
+  --popover: #111111;
+  --popover-foreground: #f0f0f0;
+  --primary: #C9A84C;
+  --primary-foreground: #0C0C0C;
+  --secondary: #161616;
+  --secondary-foreground: #f0f0f0;
+  --muted: #161616;
+  --muted-foreground: #555555;
+  --accent: #1a1708;
+  --accent-foreground: #f0f0f0;
+  --destructive: #f87171;
+  --border: #1a1a1a;
+  --input: #161616;
+  --ring: #C9A84C;
+
+  --chart-1: #C9A84C;
+  --chart-2: #4ade80;
+  --chart-3: #fbbf24;
+  --chart-4: #f87171;
+  --chart-5: #60a5fa;
+
+  --sidebar: #080808;
+  --sidebar-foreground: #555555;
+  --sidebar-primary: #C9A84C;
+  --sidebar-primary-foreground: #0C0C0C;
+  --sidebar-accent: #141410;
+  --sidebar-accent-foreground: #f0f0f0;
+  --sidebar-border: #161616;
+  --sidebar-ring: #C9A84C;
+
+  /* ForexEdge brand tokens — Obsidian dark */
+  --brand-primary: #C9A84C;
+  --brand-primary-hover: #d4b560;
+  --brand-light: #1a1708;
+  --brand-border: #2a2510;
+
+  /* Semantic — Trading (brighter for dark bg) */
+  --color-profit: #4ade80;
+  --color-profit-bg: #071a0e;
+  --color-profit-border: #0d2a16;
+  --color-loss: #f87171;
+  --color-loss-bg: #1a0808;
+  --color-loss-border: #2a1010;
+  --color-warning: #fbbf24;
+  --color-warning-bg: #1a1606;
+  --color-warning-border: #2d2408;
+  --color-info: #60a5fa;
+  --color-info-bg: #081020;
+  --color-info-border: #101a30;
+
+  /* Sessions */
+  --session-asian: #a78bfa;
+  --session-london: #60a5fa;
+  --session-newyork: #f87171;
+  --session-overlap: #fbbf24;
+
+  /* Backgrounds */
+  --bg-page: #0C0C0C;
+  --bg-card: #111111;
+  --bg-card-hover: #161616;
+  --bg-subtle: #0f0f0f;
+  --bg-input: #161616;
+
+  /* Borders */
+  --border-default: #1a1a1a;
+  --border-subtle: #161616;
+  --border-focus: #C9A84C;
+
+  /* Text */
+  --text-primary: #f0f0f0;
+  --text-secondary: #888888;
+  --text-muted: #555555;
+  --text-faint: #333333;
+  --text-placeholder: #2a2a2a;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-variant-numeric: tabular-nums;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ForexEdge animations */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slide-in-left {
+  from { opacity: 0; transform: translateX(-16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes ticker-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.5s ease-out both;
+}
+
+.animate-fade-in {
+  animation: fade-in 0.4s ease-out both;
+}
+
+.animate-slide-in-left {
+  animation: slide-in-left 0.5s ease-out both;
+}
+
+.animate-ticker {
+  animation: ticker-scroll 30s linear infinite;
+}
+
+.animate-pulse-dot {
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+/* Stagger delays */
+.delay-100 { animation-delay: 100ms; }
+.delay-200 { animation-delay: 200ms; }
+.delay-300 { animation-delay: 300ms; }
+.delay-400 { animation-delay: 400ms; }
+.delay-500 { animation-delay: 500ms; }
+.delay-600 { animation-delay: 600ms; }
+
+/* Dot grid pattern */
+.bg-dot-pattern {
+  background-image: radial-gradient(circle, var(--border-default) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Noise texture overlay */
+.noise-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-fade-in,
+  .animate-slide-in-left {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .animate-ticker {
+    animation: none;
+  }
 }
