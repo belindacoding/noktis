@@ -133,7 +133,7 @@ export function Hero() {
             </h1>
 
             <p className="animate-fade-up delay-200 mt-5 max-w-md text-[15px] leading-relaxed text-[var(--text-secondary)]">
-              The trading journal that understands forex sessions, pip calculations, and prop firm rules natively. AI-powered pattern detection finds what you miss.
+              Auto-sync trades from MT4/MT5 via our Expert Advisor. Forex sessions, pip calculations, and prop firm rules built in. AI-powered pattern detection finds what you miss.
             </p>
 
             <div className="animate-fade-up delay-300 mt-8 flex flex-wrap items-center gap-3">

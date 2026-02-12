@@ -2,7 +2,7 @@ import {
   BarChart3,
   ShieldCheck,
   Bot,
-  Upload,
+  Zap,
   BookOpen,
   TrendingUp,
 } from "lucide-react";
@@ -102,15 +102,15 @@ function AIPreview() {
   );
 }
 
-function CSVPreview() {
+function EASyncPreview() {
   return (
     <div className="flex items-center gap-3">
-      <div className="flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-card)] px-2 py-1">
-        <div className="h-3 w-3 rounded-sm bg-[var(--session-london)]" />
-        <span className="text-[10px] font-medium text-[var(--text-secondary)]">MT4_history.csv</span>
+      <div className="flex items-center gap-1.5 rounded-md border border-[var(--color-profit-border)] bg-[var(--color-profit-bg)] px-2 py-1">
+        <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-profit)] animate-pulse-dot" />
+        <span className="text-[10px] font-medium text-[var(--color-profit)]">EA Connected</span>
       </div>
       <span className="text-[10px] text-[var(--text-faint)]">&#8594;</span>
-      <span className="text-[10px] font-medium text-[var(--color-profit)]">247 trades imported</span>
+      <span className="text-[10px] font-medium text-[var(--text-secondary)]">Auto-syncing trades in real time</span>
     </div>
   );
 }
@@ -175,12 +175,12 @@ const FEATURES: FeatureCardProps[] = [
     detail: <AIPreview />,
   },
   {
-    icon: Upload,
-    title: "One-Click CSV Import",
+    icon: Zap,
+    title: "Auto-Sync via EA",
     description:
-      "Import directly from MT4, MT5, or cTrader. Auto-detects format, calculates pips, and maps sessions.",
+      "Install our lightweight Expert Advisor on MT4 or MT5 and every trade syncs automatically. No manual logging, no CSV uploads.",
     accent: "var(--session-newyork)",
-    detail: <CSVPreview />,
+    detail: <EASyncPreview />,
   },
   {
     icon: TrendingUp,

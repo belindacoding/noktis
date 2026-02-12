@@ -14,14 +14,14 @@ ForexEdge is a forex-first AI trading coach and journal platform for prop firm a
 
 | Layer | Technology | Notes |
 |-------|-----------|-------|
-| Framework | Next.js 15 (App Router) | Use Server Components by default, client only when needed |
+| Framework | Next.js 16 (App Router) | Use Server Components by default, client only when needed |
 | Language | TypeScript (strict mode) | No `any` types. Use Zod for runtime validation |
 | Styling | Tailwind CSS v4 + shadcn/ui | Theme defined in DESIGN.md. Custom design tokens in globals.css |
 | Database | Supabase (PostgreSQL) | Use Drizzle ORM. Row Level Security enabled |
 | ORM | Drizzle ORM | Schema in `src/db/schema.ts` |
 | Auth | Clerk | Middleware in `src/middleware.ts` |
 | Payments | Stripe | Checkout + Customer Portal + Webhooks |
-| File Storage | Cloudflare R2 | Trade screenshots, CSV uploads, report exports |
+| File Storage | Cloudflare R2 | Trade screenshots, report exports |
 | Cache | Upstash Redis | Session cache, rate limiting, background job dedup |
 | Background Jobs | Inngest | AI analysis, daily snapshots, weekly reports, alerts |
 | AI | Anthropic Claude API (claude-sonnet-4-20250514) | Trade analysis, chat, pattern detection |
@@ -68,7 +68,7 @@ forexedge/
 │   │   │   ├── trades/
 │   │   │   │   ├── page.tsx           # Trade list
 │   │   │   │   ├── [id]/page.tsx      # Trade detail
-│   │   │   │   └── import/page.tsx    # CSV upload / manual entry
+│   │   │   │   └── import/page.tsx    # Manual entry / CSV fallback
 │   │   │   ├── accounts/
 │   │   │   │   ├── page.tsx           # Account list
 │   │   │   │   └── [id]/page.tsx      # Account detail + prop firm rules
@@ -92,15 +92,17 @@ forexedge/
 │   │   ├── api/                       # API Routes
 │   │   │   ├── trades/
 │   │   │   │   ├── route.ts           # CRUD trades
-│   │   │   │   └── import/route.ts    # CSV import endpoint
+│   │   │   │   └── import/route.ts    # CSV import endpoint (fallback)
 │   │   │   ├── accounts/route.ts
+│   │   │   ├── api-keys/route.ts      # EA API key management
 │   │   │   ├── analytics/route.ts     # Aggregated analytics queries
 │   │   │   ├── ai/
 │   │   │   │   ├── insights/route.ts  # Get/generate AI insights
 │   │   │   │   └── chat/route.ts      # AI chat (streaming)
 │   │   │   ├── webhooks/
 │   │   │   │   ├── stripe/route.ts
-│   │   │   │   └── clerk/route.ts
+│   │   │   │   ├── clerk/route.ts
+│   │   │   │   └── ea/route.ts        # EA trade sync webhook (primary ingestion)
 │   │   │   └── inngest/route.ts       # Inngest function handler
 │   │   │
 │   │   ├── layout.tsx                 # Root layout
@@ -119,11 +121,15 @@ forexedge/
 │   │   │   ├── csv-uploader.tsx
 │   │   │   └── trade-detail-modal.tsx
 │   │   ├── analytics/
-│   │   │   ├── session-chart.tsx
-│   │   │   ├── pair-breakdown.tsx
-│   │   │   ├── day-heatmap.tsx
-│   │   │   ├── equity-curve.tsx
-│   │   │   └── calendar-view.tsx
+│   │   │   ├── analytics-card.tsx     # Reusable card wrapper
+│   │   │   ├── chart-tooltip.tsx      # Recharts custom tooltip
+│   │   │   ├── metric-toggle.tsx      # PnL/WinRate/Pips/Trades toggle
+│   │   │   ├── filter-bar.tsx         # Date range + account filter
+│   │   │   ├── equity-curve.tsx       # Recharts AreaChart
+│   │   │   ├── session-chart.tsx      # Horizontal BarChart by session
+│   │   │   ├── pair-breakdown.tsx     # Vertical BarChart + table
+│   │   │   ├── day-heatmap.tsx        # D3 diverging-color SVG grid
+│   │   │   └── calendar-view.tsx      # Month grid with PnL tinting
 │   │   ├── prop-firm/
 │   │   │   ├── compliance-gauge.tsx
 │   │   │   ├── rule-tracker.tsx
@@ -155,13 +161,14 @@ forexedge/
 │   │   ├── utils/
 │   │   │   ├── forex.ts               # Pip calc, session detection, pair utils
 │   │   │   ├── prop-firm-rules.ts     # Compliance engine + presets
-│   │   │   ├── csv-parser.ts          # MT4/MT5/cTrader CSV parsers
-│   │   │   └── analytics.ts           # Aggregation helpers
+│   │   │   ├── csv-parser.ts          # MT4/MT5/cTrader CSV parsers (fallback)
+│   │   │   └── analytics.ts           # Trade stats, equity curve, session/pair/calendar computations
 │   │   ├── ai/
 │   │   │   ├── client.ts              # Anthropic SDK setup
 │   │   │   ├── prompts.ts             # System prompts for different AI tasks
 │   │   │   ├── insights-generator.ts  # Generate insights from trade data
 │   │   │   └── chat-handler.ts        # Handle AI chat with trade context
+│   │   ├── chart-config.ts             # Recharts theme colors + axis/tooltip styles
 │   │   ├── stripe.ts                  # Stripe helpers
 │   │   ├── resend.ts                  # Email helpers
 │   │   ├── redis.ts                   # Upstash Redis client
@@ -358,27 +365,29 @@ NEXT_PUBLIC_POSTHOG_HOST=
 
 Build these features first, in this order:
 
-### Sprint 1: Foundation (Week 1-2)
+### Sprint 1: Foundation ✅
 1. Project scaffolding (Next.js + Tailwind + shadcn)
 2. Clerk auth integration
 3. Database schema + Drizzle setup
 4. Dashboard layout shell (sidebar, header, account switcher)
-5. Landing page
+5. Landing page (Obsidian & Ivory design system)
 
-### Sprint 2: Trade Management (Week 3-4)
+### Sprint 2: Trade Management + EA Sync ✅
 1. Manual trade entry form (with forex-specific fields)
-2. CSV import (MT4 format first, then MT5)
-3. Trade list view with filtering/sorting
-4. Trade detail page
+2. EA auto-sync via webhook (`/api/webhooks/ea`) — primary data ingestion
+3. API key management for EA authentication
+4. Trade list view with filtering/sorting
+5. Trade detail page
+6. CSV import (MT4/MT5 — fallback method)
 
-### Sprint 3: Analytics (Week 5-6)
-1. Dashboard overview (stat cards, equity curve)
-2. Session performance breakdown
-3. Currency pair analysis
-4. Day-of-week heatmap
-5. Calendar view
+### Sprint 3: Analytics ✅
+1. Dashboard overview (stat cards, equity curve, session bars, recent trades)
+2. Analytics overview (equity curve, session chart, pair breakdown, day heatmap)
+3. Session performance breakdown page
+4. Currency pair analysis page
+5. Calendar view with month navigation + day-of-week bar chart
 
-### Sprint 4: Prop Firm + Launch (Week 7-8)
+### Sprint 4: Prop Firm + Launch (Next)
 1. Prop firm account setup (with FTMO/MFF presets)
 2. Compliance dashboard (gauges, progress bars)
 3. Risk alert system (in-app + email)
