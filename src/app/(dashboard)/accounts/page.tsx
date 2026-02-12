@@ -1,29 +1,59 @@
-import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { auth } from "@clerk/nextjs/server";
+import { db } from "@/db";
+import { users } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { notFound } from "next/navigation";
+import { getAccountsByUserId, getTradeCountsByAccountIds } from "@/db/queries/accounts";
+import { AccountCard } from "@/components/accounts/account-card";
+import { CreateAccountDialog } from "@/components/accounts/create-account-dialog";
+import { Wallet } from "lucide-react";
 
-export default function AccountsPage() {
+export default async function AccountsPage() {
+  const { userId: clerkId } = await auth();
+  if (!clerkId) notFound();
+
+  const user = await db.query.users.findFirst({
+    where: eq(users.clerkId, clerkId),
+  });
+  if (!user) notFound();
+
+  const accounts = await getAccountsByUserId(user.id);
+  const tradeCountMap = await getTradeCountsByAccountIds(
+    accounts.map((a) => a.id)
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--text-primary)]">
+          <h1 className="text-[20px] font-bold tracking-tight text-[var(--text-primary)]">
             Trading Accounts
           </h1>
-          <p className="mt-1 text-[13.5px] text-[var(--text-muted)]">
+          <p className="mt-0.5 text-[13px] text-[var(--text-muted)]">
             Manage your trading accounts and prop firm challenges
           </p>
         </div>
-        <Button size="sm" className="gap-2">
-          <Plus className="h-3.5 w-3.5" />
-          Add Account
-        </Button>
+        <CreateAccountDialog />
       </div>
 
-      <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-7">
-        <div className="flex h-[300px] items-center justify-center text-[13.5px] text-[var(--text-muted)]">
-          No accounts yet. Add your first trading account to get started.
+      {accounts.length === 0 ? (
+        <div className="flex h-[300px] flex-col items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)]">
+          <Wallet className="mb-3 h-8 w-8 text-[var(--text-faint)]" />
+          <p className="text-[13.5px] text-[var(--text-muted)]">
+            No accounts yet. Add your first trading account to get started.
+          </p>
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {accounts.map((account) => (
+            <AccountCard
+              key={account.id}
+              account={account}
+              tradeCount={tradeCountMap.get(account.id) ?? 0}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

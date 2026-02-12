@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { ChevronsUpDown, Plus, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,14 +11,32 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useFilterStore } from "@/stores/filter-store";
 
-const PLACEHOLDER_ACCOUNTS = [
-  { id: "1", name: "FTMO Challenge #1", type: "Prop Challenge", color: "var(--session-london)" },
-  { id: "2", name: "Personal Live", type: "Personal", color: "var(--brand-primary)" },
-];
+const TYPE_COLORS: Record<string, string> = {
+  prop_challenge: "var(--session-london)",
+  prop_funded: "var(--color-profit)",
+  personal: "var(--brand-primary)",
+  demo: "var(--color-info)",
+};
 
-export function AccountSwitcher() {
-  const activeAccount = PLACEHOLDER_ACCOUNTS[0];
+const TYPE_LABELS: Record<string, string> = {
+  prop_challenge: "Prop Challenge",
+  prop_funded: "Prop Funded",
+  personal: "Personal",
+  demo: "Demo",
+};
+
+interface AccountSwitcherProps {
+  accounts: { id: string; name: string; accountType: string }[];
+}
+
+export function AccountSwitcher({ accounts }: AccountSwitcherProps) {
+  const router = useRouter();
+  const { accountId, setAccountId } = useFilterStore();
+
+  const activeAccount = accounts.find((a) => a.id === accountId) || accounts[0];
+  const displayAccounts = accounts.length > 0 ? accounts : [];
 
   return (
     <DropdownMenu>
@@ -27,7 +46,9 @@ export function AccountSwitcher() {
           className="h-7 cursor-pointer gap-1.5 border-[var(--border-default)] bg-[var(--bg-card)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--brand-border)]"
         >
           <Wallet className="h-3 w-3 text-[var(--text-faint)]" />
-          <span className="hidden truncate max-w-[120px] sm:inline">{activeAccount.name}</span>
+          <span className="hidden truncate max-w-[120px] sm:inline">
+            {activeAccount?.name || "All Accounts"}
+          </span>
           <ChevronsUpDown className="h-3 w-3 text-[var(--text-faint)]" />
         </Button>
       </DropdownMenuTrigger>
@@ -36,22 +57,38 @@ export function AccountSwitcher() {
           Trading Accounts
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {PLACEHOLDER_ACCOUNTS.map((account) => (
-          <DropdownMenuItem key={account.id} className="cursor-pointer gap-3 py-2">
-            <span
-              className="h-2 w-2 shrink-0 rounded-full"
-              style={{ backgroundColor: account.color }}
-            />
-            <div className="flex flex-col gap-0">
-              <span className="text-[12.5px] font-medium">{account.name}</span>
-              <span className="text-[10px] text-[var(--text-faint)]">
-                {account.type}
-              </span>
-            </div>
+        {displayAccounts.length === 0 ? (
+          <DropdownMenuItem disabled className="text-[12px] text-[var(--text-muted)]">
+            No accounts yet
           </DropdownMenuItem>
-        ))}
+        ) : (
+          displayAccounts.map((account) => (
+            <DropdownMenuItem
+              key={account.id}
+              className="cursor-pointer gap-3 py-2"
+              onClick={() => setAccountId(account.id)}
+            >
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{
+                  backgroundColor:
+                    TYPE_COLORS[account.accountType] || "var(--brand-primary)",
+                }}
+              />
+              <div className="flex flex-col gap-0">
+                <span className="text-[12.5px] font-medium">{account.name}</span>
+                <span className="text-[10px] text-[var(--text-faint)]">
+                  {TYPE_LABELS[account.accountType] || account.accountType}
+                </span>
+              </div>
+            </DropdownMenuItem>
+          ))
+        )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem className="cursor-pointer gap-2 text-[var(--text-muted)]">
+        <DropdownMenuItem
+          className="cursor-pointer gap-2 text-[var(--text-muted)]"
+          onClick={() => router.push("/accounts")}
+        >
           <Plus className="h-3.5 w-3.5" />
           <span className="text-[12px]">Add Account</span>
         </DropdownMenuItem>

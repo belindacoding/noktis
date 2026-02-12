@@ -1,6 +1,7 @@
 import { db } from "@/db";
 import { trades } from "@/db/schema";
-import { eq, and, desc, between } from "drizzle-orm";
+import { eq, and, desc, asc, between, sql, type SQL } from "drizzle-orm";
+import type { InferInsertModel } from "drizzle-orm";
 
 export async function getTradesByUserId(userId: string) {
   return db.query.trades.findMany({
@@ -54,4 +55,105 @@ export async function getClosedTradesByAccountId(accountId: string) {
     ),
     orderBy: [desc(trades.openedAt)],
   });
+}
+
+// ── Filtered trades with pagination ───────────────────────────────
+
+interface TradeFilters {
+  accountId?: string;
+  symbol?: string;
+  session?: string;
+  direction?: string;
+  status?: string;
+  sortBy?: string;
+  sortDir?: "asc" | "desc";
+  page?: number;
+  pageSize?: number;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const SORT_COLUMN_MAP: Record<string, any> = {
+  openedAt: trades.openedAt,
+  closedAt: trades.closedAt,
+  profitLoss: trades.profitLoss,
+  pips: trades.pips,
+  symbol: trades.symbol,
+  lotSize: trades.lotSize,
+};
+
+export async function getFilteredTrades(userId: string, filters: TradeFilters) {
+  const {
+    accountId,
+    symbol,
+    session,
+    direction,
+    status,
+    sortBy = "openedAt",
+    sortDir = "desc",
+    page = 1,
+    pageSize = 20,
+  } = filters;
+
+  const conditions: SQL[] = [eq(trades.userId, userId)];
+
+  if (accountId) conditions.push(eq(trades.accountId, accountId));
+  if (symbol) conditions.push(eq(trades.symbol, symbol));
+  if (session) conditions.push(eq(trades.session, session));
+  if (direction) conditions.push(eq(trades.direction, direction));
+  if (status) conditions.push(eq(trades.status, status));
+
+  const whereClause = and(...conditions)!;
+
+  const sortColumn = SORT_COLUMN_MAP[sortBy] || trades.openedAt;
+  const orderFn = sortDir === "asc" ? asc : desc;
+
+  const offset = (page - 1) * pageSize;
+
+  const [tradeRows, countResult] = await Promise.all([
+    db
+      .select()
+      .from(trades)
+      .where(whereClause)
+      .orderBy(orderFn(sortColumn))
+      .limit(pageSize)
+      .offset(offset),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(trades)
+      .where(whereClause),
+  ]);
+
+  const total = countResult[0]?.count ?? 0;
+
+  return { trades: tradeRows, total };
+}
+
+// ── CRUD ──────────────────────────────────────────────────────────
+
+type TradeInsert = InferInsertModel<typeof trades>;
+
+export async function createTrade(data: TradeInsert) {
+  const [trade] = await db.insert(trades).values(data).returning();
+  return trade;
+}
+
+export async function updateTrade(
+  tradeId: string,
+  userId: string,
+  data: Partial<TradeInsert>
+) {
+  const [updated] = await db
+    .update(trades)
+    .set({ ...data, updatedAt: new Date() })
+    .where(and(eq(trades.id, tradeId), eq(trades.userId, userId)))
+    .returning();
+  return updated;
+}
+
+export async function deleteTrade(tradeId: string, userId: string) {
+  const [deleted] = await db
+    .delete(trades)
+    .where(and(eq(trades.id, tradeId), eq(trades.userId, userId)))
+    .returning({ id: trades.id });
+  return deleted;
 }

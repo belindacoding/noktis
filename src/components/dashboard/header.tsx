@@ -63,9 +63,10 @@ function SessionTimeBadge() {
 
 interface HeaderProps {
   title?: string;
+  accounts?: { id: string; name: string; accountType: string }[];
 }
 
-export function Header({ title }: HeaderProps) {
+export function Header({ title, accounts = [] }: HeaderProps) {
   const toggleSidebar = useUIStore((s) => s.toggleSidebar);
 
   return (
@@ -88,7 +89,7 @@ export function Header({ title }: HeaderProps) {
 
       <div className="flex items-center gap-2">
         <SessionTimeBadge />
-        <AccountSwitcher />
+        <AccountSwitcher accounts={accounts} />
 
         {/* Notification bell */}
         <Tooltip>

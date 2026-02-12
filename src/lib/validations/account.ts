@@ -18,7 +18,22 @@ export const createAccountSchema = z.object({
   leverage: z.string().max(10).optional(),
 });
 
-export const updateAccountSchema = createAccountSchema.partial();
+export const createAccountWithPropFirmSchema = createAccountSchema.extend({
+  propFirm: z.string().max(100).optional(),
+  propPhase: z.enum(["challenge", "verification", "funded"]).optional(),
+  maxDailyLossPct: z.number().min(0).max(100).optional(),
+  maxTotalLossPct: z.number().min(0).max(100).optional(),
+  profitTargetPct: z.number().min(0).max(100).optional(),
+  minTradingDays: z.number().int().min(0).optional().nullable(),
+  maxTradingDays: z.number().int().min(0).optional().nullable(),
+  challengeStartDate: z.string().optional(),
+  allowWeekendHolding: z.boolean().optional(),
+  allowNewsTrading: z.boolean().optional(),
+  maxLotSize: z.number().positive().optional(),
+});
+
+export const updateAccountSchema = createAccountWithPropFirmSchema.partial();
 
 export type CreateAccountInput = z.infer<typeof createAccountSchema>;
+export type CreateAccountWithPropFirmInput = z.infer<typeof createAccountWithPropFirmSchema>;
 export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
