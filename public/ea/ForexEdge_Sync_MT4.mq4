@@ -1,0 +1,259 @@
+//+------------------------------------------------------------------+
+//|                                        ForexEdge_Sync_MT4.mq4   |
+//|                                 Copyright 2025, ForexEdge        |
+//|                                        https://forexedge.app     |
+//+------------------------------------------------------------------+
+#property copyright "ForexEdge"
+#property link      "https://forexedge.app"
+#property version   "1.00"
+#property strict
+#property description "Automatically syncs closed trades to ForexEdge"
+
+//--- Input parameters
+input string ApiKey       = "";                              // ForexEdge API Key
+input string ServerUrl    = "https://forexedge.app";         // ForexEdge Server URL
+input int    SyncInterval = 5;                               // Sync interval (seconds)
+input int    MaxHistory   = 100;                             // Max historical orders to check
+
+//--- Global variables
+int      g_syncedTickets[];  // Local dedup: already synced ticket numbers
+int      g_syncedCount = 0;
+datetime g_lastSync    = 0;
+string   g_endpoint;
+
+//+------------------------------------------------------------------+
+//| Expert initialization                                             |
+//+------------------------------------------------------------------+
+int OnInit()
+{
+   if(StringLen(ApiKey) == 0)
+   {
+      Print("ForexEdge: ERROR - API Key is required. Get one from Settings > EA Sync.");
+      return(INIT_PARAMETERS_INCORRECT);
+   }
+
+   if(StringLen(ServerUrl) == 0)
+   {
+      Print("ForexEdge: ERROR - Server URL is required.");
+      return(INIT_PARAMETERS_INCORRECT);
+   }
+
+   g_endpoint = ServerUrl + "/api/webhooks/ea";
+
+   // Remove trailing slash if present
+   if(StringSubstr(g_endpoint, StringLen(g_endpoint) - 1) == "/")
+      g_endpoint = StringSubstr(g_endpoint, 0, StringLen(g_endpoint) - 1);
+
+   EventSetTimer(SyncInterval);
+
+   Print("ForexEdge: EA initialized. Syncing every ", SyncInterval, " seconds.");
+   Print("ForexEdge: Endpoint: ", g_endpoint);
+   Print("ForexEdge: Account: ", AccountNumber());
+
+   return(INIT_SUCCEEDED);
+}
+
+//+------------------------------------------------------------------+
+//| Expert deinitialization                                           |
+//+------------------------------------------------------------------+
+void OnDeinit(const int reason)
+{
+   EventKillTimer();
+   Print("ForexEdge: EA stopped. Total synced: ", g_syncedCount);
+}
+
+//+------------------------------------------------------------------+
+//| Timer event handler                                               |
+//+------------------------------------------------------------------+
+void OnTimer()
+{
+   SyncClosedOrders();
+}
+
+//+------------------------------------------------------------------+
+//| Check if ticket is already synced                                 |
+//+------------------------------------------------------------------+
+bool IsTicketSynced(int ticket)
+{
+   for(int i = 0; i < ArraySize(g_syncedTickets); i++)
+   {
+      if(g_syncedTickets[i] == ticket)
+         return true;
+   }
+   return false;
+}
+
+//+------------------------------------------------------------------+
+//| Add ticket to synced list                                         |
+//+------------------------------------------------------------------+
+void MarkTicketSynced(int ticket)
+{
+   int size = ArraySize(g_syncedTickets);
+   ArrayResize(g_syncedTickets, size + 1);
+   g_syncedTickets[size] = ticket;
+}
+
+//+------------------------------------------------------------------+
+//| Format datetime for JSON                                          |
+//+------------------------------------------------------------------+
+string FormatDateTime(datetime dt)
+{
+   return TimeToStr(dt, TIME_DATE | TIME_SECONDS);
+}
+
+//+------------------------------------------------------------------+
+//| Build JSON for a single trade                                     |
+//+------------------------------------------------------------------+
+string TradeToJson(int ticket)
+{
+   if(!OrderSelect(ticket, SELECT_BY_TICKET))
+      return "";
+
+   int type = OrderType();
+   // Only sync closed market orders (OP_BUY=0, OP_SELL=1)
+   if(type != OP_BUY && type != OP_SELL)
+      return "";
+
+   string typeStr = (type == OP_BUY) ? "buy" : "sell";
+
+   string json = "{";
+   json += "\"ticket\":" + IntegerToString(OrderTicket()) + ",";
+   json += "\"symbol\":\"" + OrderSymbol() + "\",";
+   json += "\"type\":\"" + typeStr + "\",";
+   json += "\"lots\":" + DoubleToStr(OrderLots(), 4) + ",";
+   json += "\"openPrice\":" + DoubleToStr(OrderOpenPrice(), (int)MarketInfo(OrderSymbol(), MODE_DIGITS)) + ",";
+   json += "\"closePrice\":" + DoubleToStr(OrderClosePrice(), (int)MarketInfo(OrderSymbol(), MODE_DIGITS)) + ",";
+   json += "\"openTime\":\"" + FormatDateTime(OrderOpenTime()) + "\",";
+   json += "\"closeTime\":\"" + FormatDateTime(OrderCloseTime()) + "\",";
+   json += "\"profit\":" + DoubleToStr(OrderProfit(), 2) + ",";
+   json += "\"commission\":" + DoubleToStr(OrderCommission(), 2) + ",";
+   json += "\"swap\":" + DoubleToStr(OrderSwap(), 2) + ",";
+
+   if(OrderStopLoss() > 0)
+      json += "\"stopLoss\":" + DoubleToStr(OrderStopLoss(), (int)MarketInfo(OrderSymbol(), MODE_DIGITS)) + ",";
+
+   if(OrderTakeProfit() > 0)
+      json += "\"takeProfit\":" + DoubleToStr(OrderTakeProfit(), (int)MarketInfo(OrderSymbol(), MODE_DIGITS)) + ",";
+
+   if(OrderMagicNumber() > 0)
+      json += "\"magicNumber\":" + IntegerToString(OrderMagicNumber()) + ",";
+
+   if(StringLen(OrderComment()) > 0)
+      json += "\"comment\":\"" + OrderComment() + "\",";
+
+   json += "\"accountNumber\":\"" + IntegerToString(AccountNumber()) + "\",";
+   json += "\"platform\":\"mt4\"";
+   json += "}";
+
+   return json;
+}
+
+//+------------------------------------------------------------------+
+//| Sync closed orders to ForexEdge                                   |
+//+------------------------------------------------------------------+
+void SyncClosedOrders()
+{
+   int totalHistory = OrdersHistoryTotal();
+   string tradesJson = "";
+   int count = 0;
+   int startFrom = MathMax(0, totalHistory - MaxHistory);
+
+   for(int i = startFrom; i < totalHistory && count < 50; i++)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_HISTORY))
+         continue;
+
+      int ticket = OrderTicket();
+      int type = OrderType();
+
+      // Skip non-market orders and already synced
+      if(type != OP_BUY && type != OP_SELL)
+         continue;
+
+      if(IsTicketSynced(ticket))
+         continue;
+
+      string tradeJson = TradeToJson(ticket);
+      if(StringLen(tradeJson) == 0)
+         continue;
+
+      if(count > 0)
+         tradesJson += ",";
+
+      tradesJson += tradeJson;
+      count++;
+   }
+
+   if(count == 0)
+      return;
+
+   string payload = "{\"trades\":[" + tradesJson + "]}";
+
+   // Send via WebRequest
+   string headers = "Content-Type: application/json\r\nAuthorization: Bearer " + ApiKey;
+   char   postData[];
+   char   result[];
+   string resultHeaders;
+
+   StringToCharArray(payload, postData, 0, WHOLE_ARRAY, CP_UTF8);
+   // Remove null terminator that MQL4 adds
+   ArrayResize(postData, ArraySize(postData) - 1);
+
+   int timeout = 10000; // 10 seconds
+   int httpCode = WebRequest("POST", g_endpoint, headers, timeout, postData, result, resultHeaders);
+
+   if(httpCode == -1)
+   {
+      int err = GetLastError();
+      Print("ForexEdge: WebRequest failed. Error ", err,
+            ". Make sure to add \"", ServerUrl, "\" to Tools > Options > Expert Advisors > Allow WebRequest.");
+      return;
+   }
+
+   string response = CharArrayToString(result, 0, WHOLE_ARRAY, CP_UTF8);
+
+   if(httpCode == 200)
+   {
+      // Mark all sent tickets as synced
+      for(int i = startFrom; i < totalHistory; i++)
+      {
+         if(!OrderSelect(i, SELECT_BY_POS, MODE_HISTORY))
+            continue;
+
+         int ticket = OrderTicket();
+         int type = OrderType();
+
+         if(type != OP_BUY && type != OP_SELL)
+            continue;
+
+         if(!IsTicketSynced(ticket))
+         {
+            MarkTicketSynced(ticket);
+            g_syncedCount++;
+         }
+      }
+
+      Print("ForexEdge: Synced ", count, " trades successfully. Total synced: ", g_syncedCount);
+   }
+   else if(httpCode == 401)
+   {
+      Print("ForexEdge: Authentication failed (401). Check your API key.");
+   }
+   else if(httpCode == 429)
+   {
+      Print("ForexEdge: Rate limited (429). Will retry next interval.");
+   }
+   else
+   {
+      Print("ForexEdge: Server returned HTTP ", httpCode, ". Response: ", response);
+   }
+}
+
+//+------------------------------------------------------------------+
+//| Tick event (required but not used)                                |
+//+------------------------------------------------------------------+
+void OnTick()
+{
+   // Sync is timer-based, not tick-based
+}
+//+------------------------------------------------------------------+
