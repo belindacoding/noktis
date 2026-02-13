@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { trades, accounts } from "@/db/schema";
+import { trades, accounts, users } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { hashApiKey } from "@/lib/api-keys";
 import { rateLimit } from "@/lib/redis";
 import { getApiKeyByHash, updateApiKeyUsage } from "@/db/queries/api-keys";
 import { eaWebhookPayloadSchema } from "@/lib/validations/ea-trade";
 import { enrichEaTrade } from "@/lib/utils/trade-enrichment";
+import { computeAccountCompliance } from "@/lib/utils/compliance";
+import { createComplianceAlert } from "@/db/queries/insights";
+import { sendComplianceEmail } from "@/lib/utils/compliance-email";
+import type { InferSelectModel } from "drizzle-orm";
 
 export async function POST(req: Request) {
   // 1. Auth: Extract Bearer token
@@ -77,7 +81,7 @@ export async function POST(req: Request) {
   if (!account) {
     return NextResponse.json(
       {
-        error: `No account found with number "${accountNumber}". Create the account in ForexEdge first.`,
+        error: `No account found with number "${accountNumber}". Create the account in Noktis first.`,
       },
       { status: 404 }
     );
@@ -120,6 +124,15 @@ export async function POST(req: Request) {
   // 7. Update API key usage stats
   await updateApiKeyUsage(keyHash);
 
+  // 8. Fire-and-forget compliance check for prop firm accounts
+  if (
+    inserted > 0 &&
+    (account.accountType === "prop_challenge" ||
+      account.accountType === "prop_funded")
+  ) {
+    checkComplianceAfterSync(account, apiKey.userId).catch(() => {});
+  }
+
   return NextResponse.json(
     {
       data: {
@@ -135,4 +148,60 @@ export async function POST(req: Request) {
     },
     { status: 200 }
   );
+}
+
+/**
+ * Run compliance check after EA trade sync.
+ * Creates alerts for any violations and sends emails for critical ones.
+ * Wrapped in try/catch — must never fail the webhook response.
+ */
+async function checkComplianceAfterSync(
+  account: InferSelectModel<typeof accounts>,
+  userId: string
+) {
+  try {
+    const result = await computeAccountCompliance(account);
+
+    if (result.compliance.alerts.length === 0) return;
+
+    // Get user email for critical alert emails
+    const user = await db.query.users.findFirst({
+      where: eq(users.id, userId),
+    });
+
+    for (const alert of result.compliance.alerts) {
+      const inserted = await createComplianceAlert(userId, account.id, {
+        alertType: alert.type,
+        severity: alert.severity,
+        message: alert.message,
+        metrics: {
+          dailyLossUsedPct: result.compliance.dailyLossUsedPct,
+          totalLossUsedPct: result.compliance.totalLossUsedPct,
+          profitTargetReachedPct: result.compliance.profitTargetReachedPct,
+          todayPnl: result.todayPnl,
+          currentBalance: result.currentBalance,
+        },
+      });
+
+      if (alert.severity === "critical" && user?.email && inserted) {
+        await sendComplianceEmail(
+          user.email,
+          user.name,
+          {
+            alertId: inserted.id,
+            severity: alert.severity,
+            message: alert.message,
+            alertType: alert.type,
+          },
+          {
+            id: account.id,
+            name: account.name,
+            propFirm: account.propFirm,
+          }
+        );
+      }
+    }
+  } catch (err) {
+    console.error("[ea-webhook] Compliance check failed:", err);
+  }
 }

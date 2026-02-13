@@ -220,7 +220,7 @@ async function seed() {
       .insert(schema.users)
       .values({
         clerkId: SEED_CLERK_ID,
-        email: "demo@forexedge.dev",
+        email: "demo@noktis.ai",
         name: "Demo Trader",
         timezone: "UTC",
         baseCurrency: "USD",

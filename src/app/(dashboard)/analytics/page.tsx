@@ -18,7 +18,8 @@ import { EquityCurve } from "@/components/analytics/equity-curve";
 import { SessionChart } from "@/components/analytics/session-chart";
 import { PairBreakdown } from "@/components/analytics/pair-breakdown";
 import { DayHeatmap } from "@/components/analytics/day-heatmap";
-import { FilterBar, getDateRangeFromParams } from "@/components/analytics/filter-bar";
+import { FilterBar } from "@/components/analytics/filter-bar";
+import { getDateRangeFromParams } from "@/lib/utils/date-range";
 import {
   TrendingUp,
   Target,

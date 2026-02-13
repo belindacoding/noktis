@@ -1,17 +1,17 @@
 //+------------------------------------------------------------------+
-//|                                        ForexEdge_Sync_MT4.mq4   |
-//|                                 Copyright 2025, ForexEdge        |
-//|                                        https://forexedge.app     |
+//|                                        Noktis_Sync_MT4.mq4   |
+//|                                 Copyright 2025, Noktis        |
+//|                                        https://noktis.ai     |
 //+------------------------------------------------------------------+
-#property copyright "ForexEdge"
-#property link      "https://forexedge.app"
+#property copyright "Noktis"
+#property link      "https://noktis.ai"
 #property version   "1.00"
 #property strict
-#property description "Automatically syncs closed trades to ForexEdge"
+#property description "Automatically syncs closed trades to Noktis"
 
 //--- Input parameters
-input string ApiKey       = "";                              // ForexEdge API Key
-input string ServerUrl    = "https://forexedge.app";         // ForexEdge Server URL
+input string ApiKey       = "";                              // Noktis API Key
+input string ServerUrl    = "https://noktis.ai";         // Noktis Server URL
 input int    SyncInterval = 5;                               // Sync interval (seconds)
 input int    MaxHistory   = 100;                             // Max historical orders to check
 
@@ -28,13 +28,13 @@ int OnInit()
 {
    if(StringLen(ApiKey) == 0)
    {
-      Print("ForexEdge: ERROR - API Key is required. Get one from Settings > EA Sync.");
+      Print("Noktis: ERROR - API Key is required. Get one from Settings > EA Sync.");
       return(INIT_PARAMETERS_INCORRECT);
    }
 
    if(StringLen(ServerUrl) == 0)
    {
-      Print("ForexEdge: ERROR - Server URL is required.");
+      Print("Noktis: ERROR - Server URL is required.");
       return(INIT_PARAMETERS_INCORRECT);
    }
 
@@ -46,9 +46,9 @@ int OnInit()
 
    EventSetTimer(SyncInterval);
 
-   Print("ForexEdge: EA initialized. Syncing every ", SyncInterval, " seconds.");
-   Print("ForexEdge: Endpoint: ", g_endpoint);
-   Print("ForexEdge: Account: ", AccountNumber());
+   Print("Noktis: EA initialized. Syncing every ", SyncInterval, " seconds.");
+   Print("Noktis: Endpoint: ", g_endpoint);
+   Print("Noktis: Account: ", AccountNumber());
 
    return(INIT_SUCCEEDED);
 }
@@ -59,7 +59,7 @@ int OnInit()
 void OnDeinit(const int reason)
 {
    EventKillTimer();
-   Print("ForexEdge: EA stopped. Total synced: ", g_syncedCount);
+   Print("Noktis: EA stopped. Total synced: ", g_syncedCount);
 }
 
 //+------------------------------------------------------------------+
@@ -149,7 +149,7 @@ string TradeToJson(int ticket)
 }
 
 //+------------------------------------------------------------------+
-//| Sync closed orders to ForexEdge                                   |
+//| Sync closed orders to Noktis                                   |
 //+------------------------------------------------------------------+
 void SyncClosedOrders()
 {
@@ -205,7 +205,7 @@ void SyncClosedOrders()
    if(httpCode == -1)
    {
       int err = GetLastError();
-      Print("ForexEdge: WebRequest failed. Error ", err,
+      Print("Noktis: WebRequest failed. Error ", err,
             ". Make sure to add \"", ServerUrl, "\" to Tools > Options > Expert Advisors > Allow WebRequest.");
       return;
    }
@@ -233,19 +233,19 @@ void SyncClosedOrders()
          }
       }
 
-      Print("ForexEdge: Synced ", count, " trades successfully. Total synced: ", g_syncedCount);
+      Print("Noktis: Synced ", count, " trades successfully. Total synced: ", g_syncedCount);
    }
    else if(httpCode == 401)
    {
-      Print("ForexEdge: Authentication failed (401). Check your API key.");
+      Print("Noktis: Authentication failed (401). Check your API key.");
    }
    else if(httpCode == 429)
    {
-      Print("ForexEdge: Rate limited (429). Will retry next interval.");
+      Print("Noktis: Rate limited (429). Will retry next interval.");
    }
    else
    {
-      Print("ForexEdge: Server returned HTTP ", httpCode, ". Response: ", response);
+      Print("Noktis: Server returned HTTP ", httpCode, ". Response: ", response);
    }
 }
 

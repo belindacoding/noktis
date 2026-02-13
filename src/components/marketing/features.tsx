@@ -213,7 +213,7 @@ export function Features() {
             Generic journals weren&apos;t built for how you trade
           </h2>
           <p className="mt-3 text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
-            ForexEdge understands sessions, pips, lot sizes, and prop firm rules natively. Every feature is designed around the forex workflow.
+            Noktis understands sessions, pips, lot sizes, and prop firm rules natively. Every feature is designed around the forex workflow.
           </p>
         </div>
 

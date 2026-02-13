@@ -1,5 +1,5 @@
 {
-  "name": "forexedge",
+  "name": "noktis",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -32,7 +32,9 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "recharts": "^3.7.0",
+    "resend": "^6.9.2",
     "sonner": "^2.0.7",
+    "stripe": "^20.3.1",
     "tailwind-merge": "^3.4.0",
     "zod": "^4.3.6",
     "zustand": "^5.0.11"

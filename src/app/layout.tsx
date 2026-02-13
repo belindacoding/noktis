@@ -12,7 +12,7 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "ForexEdge — AI Trading Coach & Journal",
+  title: "Noktis — AI Trading Coach & Journal",
   description:
     "The forex-first AI trading coach and journal for prop firm and retail traders. Track trades, analyze sessions, and get AI-powered insights.",
 };

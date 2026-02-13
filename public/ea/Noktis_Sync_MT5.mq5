@@ -1,16 +1,16 @@
 //+------------------------------------------------------------------+
-//|                                        ForexEdge_Sync_MT5.mq5   |
-//|                                 Copyright 2025, ForexEdge        |
-//|                                        https://forexedge.app     |
+//|                                        Noktis_Sync_MT5.mq5   |
+//|                                 Copyright 2025, Noktis        |
+//|                                        https://noktis.ai     |
 //+------------------------------------------------------------------+
-#property copyright "ForexEdge"
-#property link      "https://forexedge.app"
+#property copyright "Noktis"
+#property link      "https://noktis.ai"
 #property version   "1.00"
-#property description "Automatically syncs closed trades to ForexEdge"
+#property description "Automatically syncs closed trades to Noktis"
 
 //--- Input parameters
-input string ApiKey       = "";                              // ForexEdge API Key
-input string ServerUrl    = "https://forexedge.app";         // ForexEdge Server URL
+input string ApiKey       = "";                              // Noktis API Key
+input string ServerUrl    = "https://noktis.ai";         // Noktis Server URL
 input int    SyncInterval = 5;                               // Sync interval (seconds)
 input int    MaxHistory   = 100;                             // Max historical deals to check
 
@@ -26,13 +26,13 @@ int OnInit()
 {
    if(StringLen(ApiKey) == 0)
    {
-      Print("ForexEdge: ERROR - API Key is required. Get one from Settings > EA Sync.");
+      Print("Noktis: ERROR - API Key is required. Get one from Settings > EA Sync.");
       return(INIT_PARAMETERS_INCORRECT);
    }
 
    if(StringLen(ServerUrl) == 0)
    {
-      Print("ForexEdge: ERROR - Server URL is required.");
+      Print("Noktis: ERROR - Server URL is required.");
       return(INIT_PARAMETERS_INCORRECT);
    }
 
@@ -40,9 +40,9 @@ int OnInit()
 
    EventSetTimer(SyncInterval);
 
-   Print("ForexEdge: EA initialized. Syncing every ", SyncInterval, " seconds.");
-   Print("ForexEdge: Endpoint: ", g_endpoint);
-   Print("ForexEdge: Account: ", AccountInfoInteger(ACCOUNT_LOGIN));
+   Print("Noktis: EA initialized. Syncing every ", SyncInterval, " seconds.");
+   Print("Noktis: Endpoint: ", g_endpoint);
+   Print("Noktis: Account: ", AccountInfoInteger(ACCOUNT_LOGIN));
 
    return(INIT_SUCCEEDED);
 }
@@ -53,7 +53,7 @@ int OnInit()
 void OnDeinit(const int reason)
 {
    EventKillTimer();
-   Print("ForexEdge: EA stopped. Total synced: ", g_syncedCount);
+   Print("Noktis: EA stopped. Total synced: ", g_syncedCount);
 }
 
 //+------------------------------------------------------------------+
@@ -106,14 +106,14 @@ string EscapeJson(string s)
 }
 
 //+------------------------------------------------------------------+
-//| Sync closed deals to ForexEdge                                    |
+//| Sync closed deals to Noktis                                    |
 //+------------------------------------------------------------------+
 void SyncClosedDeals()
 {
    // Select all history
    if(!HistorySelect(0, TimeCurrent()))
    {
-      Print("ForexEdge: Failed to select history.");
+      Print("Noktis: Failed to select history.");
       return;
    }
 
@@ -251,7 +251,7 @@ void SyncClosedDeals()
    if(httpCode == -1)
    {
       int err = GetLastError();
-      Print("ForexEdge: WebRequest failed. Error ", err,
+      Print("Noktis: WebRequest failed. Error ", err,
             ". Add \"", ServerUrl, "\" to Tools > Options > Expert Advisors > Allow WebRequest.");
 
       // Unmark tickets on failure so they retry
@@ -266,11 +266,11 @@ void SyncClosedDeals()
    if(httpCode == 200)
    {
       g_syncedCount += count;
-      Print("ForexEdge: Synced ", count, " trades successfully. Total synced: ", g_syncedCount);
+      Print("Noktis: Synced ", count, " trades successfully. Total synced: ", g_syncedCount);
    }
    else if(httpCode == 401)
    {
-      Print("ForexEdge: Authentication failed (401). Check your API key.");
+      Print("Noktis: Authentication failed (401). Check your API key.");
       // Unmark on auth failure
       int newSize = ArraySize(g_syncedTickets) - count;
       if(newSize < 0) newSize = 0;
@@ -278,11 +278,11 @@ void SyncClosedDeals()
    }
    else if(httpCode == 429)
    {
-      Print("ForexEdge: Rate limited (429). Will retry next interval.");
+      Print("Noktis: Rate limited (429). Will retry next interval.");
    }
    else
    {
-      Print("ForexEdge: Server returned HTTP ", httpCode, ". Response: ", response);
+      Print("Noktis: Server returned HTTP ", httpCode, ". Response: ", response);
    }
 }
 

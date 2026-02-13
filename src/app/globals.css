@@ -45,7 +45,7 @@
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
 
-  /* ForexEdge custom colors */
+  /* Noktis custom colors */
   --color-brand: var(--brand-primary);
   --color-brand-hover: var(--brand-primary-hover);
   --color-brand-light: var(--brand-light);
@@ -115,7 +115,7 @@
   --sidebar-border: #e8e6e0;
   --sidebar-ring: #8a6d1b;
 
-  /* ForexEdge brand tokens — Obsidian & Ivory */
+  /* Noktis brand tokens — Obsidian & Ivory */
   --brand-primary: #8a6d1b;
   --brand-primary-hover: #7a5f15;
   --brand-light: #fdf8eb;
@@ -205,7 +205,7 @@
   --sidebar-border: #161616;
   --sidebar-ring: #C9A84C;
 
-  /* ForexEdge brand tokens — Obsidian dark */
+  /* Noktis brand tokens — Obsidian dark */
   --brand-primary: #C9A84C;
   --brand-primary-hover: #d4b560;
   --brand-light: #1a1708;
@@ -261,7 +261,7 @@
   }
 }
 
-/* ForexEdge animations */
+/* Noktis animations */
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }

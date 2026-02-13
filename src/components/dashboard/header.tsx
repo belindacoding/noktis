@@ -1,6 +1,7 @@
 "use client";
 
 import { Menu, User, Bell } from "lucide-react";
+import { UserButton } from "@clerk/nextjs";
 import { Button } from "@/components/ui/button";
 import { AccountSwitcher } from "./account-switcher";
 import { useUIStore } from "@/stores/ui-store";
@@ -11,24 +12,12 @@ import {
 } from "@/components/ui/tooltip";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-// Only load Clerk's UserButton when the key is available
-// NEXT_PUBLIC_ vars are inlined at build/dev time by Next.js
 const hasClerk = !!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
 
-let ClerkUserButton: React.ComponentType<{
-  appearance?: { elements?: Record<string, string> };
-}> | null = null;
-
-if (hasClerk) {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const clerk = require("@clerk/nextjs");
-  ClerkUserButton = clerk.UserButton;
-}
-
 function UserAvatar() {
-  if (ClerkUserButton) {
+  if (hasClerk) {
     return (
-      <ClerkUserButton appearance={{ elements: { avatarBox: "h-7 w-7" } }} />
+      <UserButton appearance={{ elements: { avatarBox: "h-7 w-7" } }} />
     );
   }
 

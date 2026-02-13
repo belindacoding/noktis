@@ -7,6 +7,8 @@ import {
   ArrowLeftRight,
   BarChart3,
   ShieldCheck,
+  ShieldAlert,
+  ShieldX,
   Bot,
   BookOpen,
   Settings,
@@ -97,8 +99,37 @@ function SessionIndicator() {
   );
 }
 
-function SidebarContent() {
+interface SidebarContentProps {
+  alertCount?: number;
+  complianceStatus?: "compliant" | "at_risk" | "breached";
+}
+
+function SidebarContent({ alertCount = 0, complianceStatus = "compliant" }: SidebarContentProps) {
   const pathname = usePathname();
+
+  const statusConfig = {
+    compliant: {
+      icon: ShieldCheck,
+      label: "Compliant",
+      bg: "var(--color-profit-bg)",
+      color: "var(--color-profit)",
+    },
+    at_risk: {
+      icon: ShieldAlert,
+      label: "At Risk",
+      bg: "var(--color-warning-bg)",
+      color: "var(--color-warning)",
+    },
+    breached: {
+      icon: ShieldX,
+      label: "Breached",
+      bg: "var(--color-loss-bg)",
+      color: "var(--color-loss)",
+    },
+  } as const;
+
+  const status = statusConfig[complianceStatus];
+  const StatusIcon = status.icon;
 
   return (
     <div className="flex h-full flex-col">
@@ -106,10 +137,10 @@ function SidebarContent() {
       <div className="flex h-12 items-center border-b border-[var(--border-default)] px-4">
         <Link href="/dashboard" className="flex cursor-pointer items-center gap-2.5">
           <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--brand-primary)]">
-            <span className="text-[9px] font-extrabold tracking-tight text-white">FE</span>
+            <span className="text-[9px] font-extrabold tracking-tight text-white">N</span>
           </div>
           <span className="text-[14px] font-bold tracking-tight text-[var(--text-primary)]">
-            ForexEdge
+            Noktis
           </span>
         </Link>
       </div>
@@ -155,6 +186,13 @@ function SidebarContent() {
                   3
                 </span>
               )}
+
+              {/* Badge for Prop Firm alerts */}
+              {item.label === "Prop Firm" && alertCount > 0 && (
+                <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-loss)] px-1 text-[9px] font-bold text-white">
+                  {alertCount > 9 ? "9+" : alertCount}
+                </span>
+              )}
             </Link>
           );
         })}
@@ -164,11 +202,17 @@ function SidebarContent() {
       <div className="border-t border-[var(--border-default)] px-4 py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[var(--color-profit-bg)]">
-              <ShieldCheck className="h-2.5 w-2.5 text-[var(--color-profit)]" />
+            <span
+              className="flex h-4 w-4 items-center justify-center rounded-full"
+              style={{ backgroundColor: status.bg }}
+            >
+              <StatusIcon
+                className="h-2.5 w-2.5"
+                style={{ color: status.color }}
+              />
             </span>
             <span className="text-[10.5px] font-medium text-[var(--text-muted)]">
-              Compliant
+              {status.label}
             </span>
           </div>
           <span className="text-[10px] text-[var(--text-faint)]">
@@ -180,14 +224,19 @@ function SidebarContent() {
   );
 }
 
-export function Sidebar() {
+interface SidebarProps {
+  alertCount?: number;
+  complianceStatus?: "compliant" | "at_risk" | "breached";
+}
+
+export function Sidebar({ alertCount, complianceStatus }: SidebarProps) {
   const { sidebarOpen, setSidebarOpen } = useUIStore();
 
   return (
     <>
       {/* Desktop sidebar */}
       <aside className="hidden w-[220px] shrink-0 border-r border-[var(--border-default)] bg-[var(--bg-subtle)] lg:block">
-        <SidebarContent />
+        <SidebarContent alertCount={alertCount} complianceStatus={complianceStatus} />
       </aside>
 
       {/* Mobile sidebar (Sheet) */}
@@ -202,7 +251,7 @@ export function Sidebar() {
             >
               <X className="h-3.5 w-3.5" />
             </Button>
-            <SidebarContent />
+            <SidebarContent alertCount={alertCount} complianceStatus={complianceStatus} />
           </div>
         </SheetContent>
       </Sheet>

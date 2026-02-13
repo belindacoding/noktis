@@ -8,7 +8,8 @@ import { calculateSessionStats } from "@/lib/utils/analytics";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { AnalyticsCard } from "@/components/analytics/analytics-card";
 import { SessionChart } from "@/components/analytics/session-chart";
-import { FilterBar, getDateRangeFromParams } from "@/components/analytics/filter-bar";
+import { FilterBar } from "@/components/analytics/filter-bar";
+import { getDateRangeFromParams } from "@/lib/utils/date-range";
 import { SESSION_LABELS, SESSION_COLORS } from "@/lib/chart-config";
 import { Clock } from "lucide-react";
 

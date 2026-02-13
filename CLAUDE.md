@@ -1,8 +1,8 @@
-# CLAUDE.md — ForexEdge Project Instructions
+# CLAUDE.md — Noktis Project Instructions
 
 ## Project Overview
 
-ForexEdge is a forex-first AI trading coach and journal platform for prop firm and retail forex traders. It differentiates from generic trading journals (TraderSync, Edgewonk, Tradervue) by focusing exclusively on forex-specific analytics, prop firm compliance tracking, and proactive AI coaching.
+Noktis is a forex-first AI trading coach and journal platform for prop firm and retail forex traders. It differentiates from generic trading journals (TraderSync, Edgewonk, Tradervue) by focusing exclusively on forex-specific analytics, prop firm compliance tracking, and proactive AI coaching.
 
 **Target users**: Prop firm challenge traders (FTMO, MyFundedFX, The Funded Trader, E8) and independent forex traders globally. English-only.
 
@@ -37,7 +37,7 @@ ForexEdge is a forex-first AI trading coach and journal platform for prop firm a
 ## Project Structure
 
 ```
-forexedge/
+noktis/
 ├── CLAUDE.md                          # This file
 ├── .env.local                         # Local env vars (never commit)
 ├── .env.example                       # Template for env vars

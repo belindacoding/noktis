@@ -1,11 +1,15 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Check } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TIERS = [
   {
     name: "Free",
+    slug: null,
     price: "$0",
     period: "forever",
     description: "Get started with basic tracking",
@@ -22,6 +26,7 @@ const TIERS = [
   },
   {
     name: "Starter",
+    slug: "starter" as const,
     price: "$14",
     period: "/mo",
     description: "For traders getting serious",
@@ -39,6 +44,7 @@ const TIERS = [
   },
   {
     name: "Pro",
+    slug: "pro" as const,
     price: "$29",
     period: "/mo",
     description: "Full suite for prop firm traders",
@@ -58,6 +64,7 @@ const TIERS = [
   },
   {
     name: "Elite",
+    slug: "elite" as const,
     price: "$49",
     period: "/mo",
     description: "Unlimited AI for serious traders",
@@ -78,6 +85,25 @@ const TIERS = [
 ];
 
 export function PricingTable() {
+  const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
+
+  async function handleCheckout(plan: string) {
+    setLoadingPlan(plan);
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan }),
+      });
+      const json = await res.json();
+      if (json.data?.url) {
+        window.location.href = json.data.url;
+      }
+    } catch {
+      setLoadingPlan(null);
+    }
+  }
+
   return (
     <section className="px-4 py-24 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl">
@@ -148,19 +174,40 @@ export function PricingTable() {
                   ))}
                 </ul>
 
-                <Link href="/sign-up" className="mt-6">
+                {tier.slug ? (
                   <Button
+                    onClick={() => handleCheckout(tier.slug!)}
+                    disabled={loadingPlan === tier.slug}
                     className={cn(
-                      "w-full cursor-pointer rounded-lg text-[13px] font-semibold transition-all duration-200",
+                      "mt-6 w-full cursor-pointer rounded-lg text-[13px] font-semibold transition-all duration-200",
                       tier.highlighted
                         ? "bg-[var(--brand-primary)] text-white shadow-[0_2px_8px_-2px_rgba(138,109,27,0.25)] hover:bg-[var(--brand-primary-hover)]"
                         : "border border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]"
                     )}
                     variant={tier.highlighted ? "default" : "outline"}
                   >
-                    {tier.cta}
+                    {loadingPlan === tier.slug ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Loading…
+                      </>
+                    ) : (
+                      tier.cta
+                    )}
                   </Button>
-                </Link>
+                ) : (
+                  <Link href="/sign-up" className="mt-6">
+                    <Button
+                      className={cn(
+                        "w-full cursor-pointer rounded-lg text-[13px] font-semibold transition-all duration-200",
+                        "border border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]"
+                      )}
+                      variant="outline"
+                    >
+                      {tier.cta}
+                    </Button>
+                  </Link>
+                )}
               </div>
             </div>
           ))}

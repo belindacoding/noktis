@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { accounts, trades } from "@/db/schema";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, sql, inArray } from "drizzle-orm";
 import type { InferInsertModel } from "drizzle-orm";
 
 export async function getAccountsByUserId(userId: string) {
@@ -19,6 +19,18 @@ export async function getActiveAccountsByUserId(userId: string) {
   return db.query.accounts.findMany({
     where: eq(accounts.userId, userId),
   });
+}
+
+export async function getPropFirmAccountsByUserId(userId: string) {
+  return db
+    .select()
+    .from(accounts)
+    .where(
+      and(
+        eq(accounts.userId, userId),
+        inArray(accounts.accountType, ["prop_challenge", "prop_funded"])
+      )
+    );
 }
 
 // ── CRUD ──────────────────────────────────────────────────────────

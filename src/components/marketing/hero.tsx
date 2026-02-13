@@ -15,7 +15,7 @@ function MockDashboard() {
             <span className="h-2.5 w-2.5 rounded-full bg-[#2ba866]" />
           </div>
           <span className="ml-2 text-[10px] font-medium tracking-wide text-[var(--text-faint)] uppercase">
-            ForexEdge Dashboard
+            Noktis Dashboard
           </span>
         </div>
 
@@ -168,7 +168,7 @@ export function Hero() {
               </div>
               <p className="text-[12.5px] text-[var(--text-muted)]">
                 <span className="font-semibold text-[var(--text-primary)]">2,400+</span> traders
-                tracking with ForexEdge
+                tracking with Noktis
               </p>
             </div>
           </div>

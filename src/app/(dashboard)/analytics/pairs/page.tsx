@@ -7,7 +7,8 @@ import { getActiveAccountsByUserId } from "@/db/queries/accounts";
 import { calculatePairStats } from "@/lib/utils/analytics";
 import { AnalyticsCard } from "@/components/analytics/analytics-card";
 import { PairBreakdown } from "@/components/analytics/pair-breakdown";
-import { FilterBar, getDateRangeFromParams } from "@/components/analytics/filter-bar";
+import { FilterBar } from "@/components/analytics/filter-bar";
+import { getDateRangeFromParams } from "@/lib/utils/date-range";
 
 interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

@@ -1,4 +1,4 @@
-# DESIGN.md — ForexEdge Visual Design System
+# DESIGN.md — Noktis Visual Design System
 
 > **This file is the single source of truth for all visual decisions.**
 > Swap this file to change the entire app's look and feel.

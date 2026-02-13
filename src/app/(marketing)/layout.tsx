@@ -9,10 +9,10 @@ function Navbar() {
       <div className="mx-auto flex h-12 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-2.5 cursor-pointer">
           <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--brand-primary)]">
-            <span className="text-[9px] font-extrabold tracking-tight text-white">FE</span>
+            <span className="text-[9px] font-extrabold tracking-tight text-white">N</span>
           </div>
           <span className="text-[14px] font-bold tracking-tight text-[var(--text-primary)]">
-            ForexEdge
+            Noktis
           </span>
         </Link>
 
@@ -65,10 +65,10 @@ function Footer() {
           <div>
             <div className="flex items-center gap-2.5">
               <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--brand-primary)]">
-                <span className="text-[9px] font-extrabold tracking-tight text-white">FE</span>
+                <span className="text-[9px] font-extrabold tracking-tight text-white">N</span>
               </div>
               <span className="text-[14px] font-bold tracking-tight text-[var(--text-primary)]">
-                ForexEdge
+                Noktis
               </span>
             </div>
             <p className="mt-2 max-w-xs text-[12.5px] leading-relaxed text-[var(--text-muted)]">
@@ -109,7 +109,7 @@ function Footer() {
         </div>
 
         <div className="mt-10 border-t border-[var(--border-subtle)] pt-6 text-[11.5px] text-[var(--text-faint)]">
-          &copy; {new Date().getFullYear()} ForexEdge. All rights reserved.
+          &copy; {new Date().getFullYear()} Noktis. All rights reserved.
         </div>
       </div>
     </footer>

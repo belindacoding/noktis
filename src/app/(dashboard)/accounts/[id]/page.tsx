@@ -13,6 +13,9 @@ import { calculateTradeStats, toNum } from "@/lib/utils/analytics";
 import { AccountInfoCard } from "@/components/accounts/account-info-card";
 import { PropRulesCard } from "@/components/accounts/prop-rules-card";
 import { DeleteAccountButton } from "@/components/accounts/delete-account-button";
+import { ComplianceStatusBadge } from "@/components/prop-firm/compliance-status-badge";
+import { ComplianceGauge } from "@/components/prop-firm/compliance-gauge";
+import { computeAccountCompliance } from "@/lib/utils/compliance";
 import { cn } from "@/lib/utils";
 
 export default async function AccountDetailPage({
@@ -110,6 +113,9 @@ export default async function AccountDetailPage({
         />
       </div>
 
+      {/* Compliance section for prop accounts */}
+      {isPropType && <PropComplianceSection account={account} />}
+
       {/* Info cards grid */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <AccountInfoCard account={account} />
@@ -170,6 +176,61 @@ export default async function AccountDetailPage({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// ── Compliance sub-section for prop accounts ────────────────────────
+
+async function PropComplianceSection({
+  account,
+}: {
+  account: Awaited<ReturnType<typeof getAccountById>> & object;
+}) {
+  const result = await computeAccountCompliance(account);
+  const { compliance } = result;
+
+  const minDays = account.minTradingDays;
+  const tradingDaysPct =
+    minDays && minDays > 0
+      ? Math.min((result.tradingDayCount / minDays) * 100, 100)
+      : 100;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-3">
+        <p className="text-[10px] font-semibold uppercase tracking-widest text-[var(--text-faint)]">
+          Compliance
+        </p>
+        <ComplianceStatusBadge compliance={compliance} size="sm" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <ComplianceGauge
+          label="Daily Loss"
+          percentage={compliance.dailyLossUsedPct}
+          type="risk"
+        />
+        <ComplianceGauge
+          label="Total Drawdown"
+          percentage={compliance.totalLossUsedPct}
+          type="risk"
+        />
+        <ComplianceGauge
+          label="Profit Target"
+          percentage={compliance.profitTargetReachedPct}
+          type="target"
+        />
+        <ComplianceGauge
+          label="Trading Days"
+          percentage={tradingDaysPct}
+          type="target"
+          subtitle={
+            minDays
+              ? `${result.tradingDayCount} / ${minDays}`
+              : `${result.tradingDayCount} days`
+          }
+        />
+      </div>
     </div>
   );
 }

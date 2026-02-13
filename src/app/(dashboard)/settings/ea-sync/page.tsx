@@ -8,7 +8,7 @@ export default function EaSyncPage() {
           EA Trade Sync
         </h1>
         <p className="mt-1 text-[13.5px] text-[var(--text-muted)]">
-          Automatically sync trades from MetaTrader to ForexEdge
+          Automatically sync trades from MetaTrader to Noktis
         </p>
       </div>
 

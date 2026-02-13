@@ -104,7 +104,7 @@ export function EaSyncPanel() {
         </div>
 
         <p className="text-[13px] text-[var(--text-muted)] mb-4">
-          Create an API key to authenticate your MetaTrader EA with ForexEdge.
+          Create an API key to authenticate your MetaTrader EA with Noktis.
           The key is shown once — copy it immediately.
         </p>
 
@@ -167,18 +167,18 @@ export function EaSyncPanel() {
         </div>
 
         <p className="text-[13px] text-[var(--text-muted)] mb-4">
-          Download the ForexEdge EA for your MetaTrader platform and place it in
+          Download the Noktis EA for your MetaTrader platform and place it in
           your Experts folder.
         </p>
 
         <div className="flex flex-wrap gap-3">
-          <a href="/ea/ForexEdge_Sync_MT4.mq4" download>
+          <a href="/ea/Noktis_Sync_MT4.mq4" download>
             <Button variant="outline" size="sm" className="cursor-pointer">
               <Download className="h-3.5 w-3.5" />
               MT4 Expert Advisor (.mq4)
             </Button>
           </a>
-          <a href="/ea/ForexEdge_Sync_MT5.mq5" download>
+          <a href="/ea/Noktis_Sync_MT5.mq5" download>
             <Button variant="outline" size="sm" className="cursor-pointer">
               <Download className="h-3.5 w-3.5" />
               MT5 Expert Advisor (.mq5)
@@ -218,7 +218,7 @@ export function EaSyncPanel() {
             <span className="shrink-0 font-semibold text-[var(--text-primary)]">3.</span>
             <span>
               In MetaTrader, go to <strong>Tools &rarr; Options &rarr; Expert Advisors</strong> and enable
-              {" "}<strong>&ldquo;Allow WebRequest for listed URL&rdquo;</strong>. Add your ForexEdge URL.
+              {" "}<strong>&ldquo;Allow WebRequest for listed URL&rdquo;</strong>. Add your Noktis URL.
             </span>
           </li>
           <li className="flex gap-2">
@@ -226,7 +226,7 @@ export function EaSyncPanel() {
             <span>
               Drag the EA onto any chart. Paste your API key into the{" "}
               <code className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[12px]">ApiKey</code> input and set your
-              {" "}<code className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[12px]">ServerUrl</code> to your ForexEdge URL.
+              {" "}<code className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[12px]">ServerUrl</code> to your Noktis URL.
             </span>
           </li>
           <li className="flex gap-2">

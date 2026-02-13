@@ -11,6 +11,7 @@ const isProtectedRoute = createRouteMatcher([
   "/ai-coach(.*)",
   "/journal(.*)",
   "/settings(.*)",
+  "/onboarding(.*)",
 ]);
 
 // Only use Clerk middleware when the key is configured

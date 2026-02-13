@@ -18,6 +18,7 @@ import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getClosedTradesByUserId } from "@/db/queries/trades";
 import { getActiveAccountsByUserId } from "@/db/queries/accounts";
+import { getActiveAlerts } from "@/db/queries/insights";
 import {
   calculateTradeStats,
   calculateEquityCurve,
@@ -26,6 +27,7 @@ import {
 } from "@/lib/utils/analytics";
 import { EquityCurve } from "@/components/analytics/equity-curve";
 import { SessionChart } from "@/components/analytics/session-chart";
+import { ComplianceAlertBanner } from "@/components/dashboard/compliance-alert-banner";
 
 function MiniSparkline({ data, color }: { data: number[]; color: string }) {
   const max = Math.max(...data) || 1;
@@ -178,6 +180,7 @@ function RecentTradesTable({ trades }: { trades: RecentTrade[] }) {
 export default async function DashboardPage() {
   let trades: Awaited<ReturnType<typeof getClosedTradesByUserId>> = [];
   let startingBalance = 10000;
+  let alerts: Awaited<ReturnType<typeof getActiveAlerts>> = [];
 
   try {
     const { userId: clerkId } = await auth();
@@ -191,6 +194,7 @@ export default async function DashboardPage() {
         if (accounts.length > 0) {
           startingBalance = toNum(accounts[0].initialBalance) || 10000;
         }
+        alerts = await getActiveAlerts(user.id, 5);
       }
     }
   } catch {
@@ -255,6 +259,19 @@ export default async function DashboardPage() {
           Overview of your trading performance
         </p>
       </div>
+
+      {/* Compliance alerts */}
+      {alerts.length > 0 && (
+        <ComplianceAlertBanner
+          alerts={alerts.map((a) => ({
+            id: a.id,
+            severity: a.severity,
+            content: a.content,
+            account: a.account ? { id: a.account.id, name: a.account.name } : null,
+            createdAt: a.createdAt,
+          }))}
+        />
+      )}
 
       {/* Stat cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

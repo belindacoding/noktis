@@ -123,7 +123,7 @@ export default function LandingPage() {
               Find your edge with data, not gut feeling
             </h2>
             <p className="mt-3 text-[14px] text-[var(--text-secondary)]">
-              Install the EA, connect your account, and let ForexEdge do the rest. Join 2,400+ forex traders who track, analyze, and improve automatically.
+              Install the EA, connect your account, and let Noktis do the rest. Join 2,400+ forex traders who track, analyze, and improve automatically.
             </p>
             <Link href="/sign-up" className="mt-6 inline-block">
               <Button className="h-11 cursor-pointer gap-2 rounded-lg bg-[var(--brand-primary)] px-8 text-[14px] font-semibold text-white shadow-[0_2px_8px_-2px_rgba(138,109,27,0.25)] transition-all duration-200 hover:bg-[var(--brand-primary-hover)] hover:shadow-[0_4px_16px_-2px_rgba(138,109,27,0.35)]">
