@@ -49,9 +49,9 @@ export default async function JournalPage({ searchParams }: PageProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="flex h-full flex-col gap-6">
       {/* Header */}
-      <div>
+      <div className="shrink-0">
         <h1 className="text-2xl font-bold text-[var(--text-primary)]">
           Trading Journal
         </h1>
@@ -69,7 +69,7 @@ export default async function JournalPage({ searchParams }: PageProps) {
       />
 
       {/* Entries List */}
-      <div className="overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)]">
+      <div className="shrink-0 overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)]">
         <div className="border-b border-[var(--border-subtle)] px-5 py-3">
           <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
             Entries{" "}

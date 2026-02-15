@@ -91,9 +91,9 @@ export function JournalCalendar({
 
   return (
     <>
-      <div className="overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)]">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)]">
         {/* Month navigator */}
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3">
           <Button
             variant="ghost"
             size="icon"
@@ -116,9 +116,9 @@ export function JournalCalendar({
         </div>
 
         {/* Calendar grid */}
-        <div className="p-4">
+        <div className="flex min-h-0 flex-1 flex-col p-4">
           {/* Day headers */}
-          <div className="mb-2 grid grid-cols-7 gap-1">
+          <div className="mb-2 grid shrink-0 grid-cols-7 gap-1">
             {DAY_HEADERS.map((d) => (
               <div
                 key={d}
@@ -130,13 +130,13 @@ export function JournalCalendar({
           </div>
 
           {/* Day cells */}
-          <div className="grid grid-cols-7 gap-1">
+          <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 gap-1">
             {Array.from({ length: totalCells }).map((_, idx) => {
               const day = idx - firstDayOfWeek + 1;
               const isCurrentMonth = day >= 1 && day <= daysInMonth;
 
               if (!isCurrentMonth) {
-                return <div key={idx} className="aspect-square" />;
+                return <div key={idx} />;
               }
 
               const dateStr = toDateStr(year, month, day);
@@ -152,7 +152,7 @@ export function JournalCalendar({
                   type="button"
                   onClick={() => handleDayClick(day)}
                   className={cn(
-                    "relative flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg transition-all hover:ring-1 hover:ring-[var(--brand-primary)]",
+                    "relative flex cursor-pointer flex-col items-center justify-center rounded-lg transition-all hover:ring-1 hover:ring-[var(--brand-primary)]",
                     entry ? getMoodBgClass(mood) : "hover:bg-[var(--bg-subtle)]",
                     isToday && "ring-2 ring-[var(--brand-primary)]"
                   )}
