@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getStripe, PRICE_PLAN_MAP } from "@/lib/stripe";
+import { getStripe, getPricePlanMap } from "@/lib/stripe";
+import { env } from "@/lib/env";
 import {
   getUserByStripeCustomerId,
   updateUserSubscription,
@@ -19,20 +20,11 @@ export async function POST(req: Request) {
     );
   }
 
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!webhookSecret) {
-    console.error("[stripe-webhook] STRIPE_WEBHOOK_SECRET is not set");
-    return NextResponse.json(
-      { error: "Webhook not configured" },
-      { status: 500 }
-    );
-  }
-
   const stripe = getStripe();
 
   let event: Stripe.Event;
   try {
-    event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
+    event = stripe.webhooks.constructEvent(body, signature, env.STRIPE_WEBHOOK_SECRET);
   } catch (err) {
     console.error("[stripe-webhook] Signature verification failed:", err);
     return NextResponse.json(
@@ -116,7 +108,7 @@ async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
   const priceId = subscription.items.data[0]?.price?.id;
   if (!priceId) return;
 
-  const plan = PRICE_PLAN_MAP[priceId];
+  const plan = getPricePlanMap()[priceId];
   if (!plan) return;
 
   // Only update if the plan actually changed

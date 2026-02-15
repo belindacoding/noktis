@@ -1,29 +1,36 @@
 import Stripe from "stripe";
+import { env } from "@/lib/env";
 
 let _stripe: Stripe | null = null;
 
 export function getStripe(): Stripe {
   if (_stripe) return _stripe;
 
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) {
-    throw new Error("STRIPE_SECRET_KEY is not set");
-  }
-
-  _stripe = new Stripe(key, {
+  _stripe = new Stripe(env.STRIPE_SECRET_KEY, {
     apiVersion: "2026-01-28.clover",
   });
   return _stripe;
 }
 
-/** Map plan slug → Stripe Price ID */
-export const PLAN_PRICE_MAP: Record<string, string> = {
-  starter: process.env.STRIPE_STARTER_PRICE_ID!,
-  pro: process.env.STRIPE_PRO_PRICE_ID!,
-  elite: process.env.STRIPE_ELITE_PRICE_ID!,
-};
+let _planPriceMap: Record<string, string> | null = null;
+let _pricePlanMap: Record<string, string> | null = null;
+
+/** Map plan slug → Stripe Price ID (lazy to avoid reading env at module level) */
+export function getPlanPriceMap(): Record<string, string> {
+  if (_planPriceMap) return _planPriceMap;
+  _planPriceMap = {
+    starter: env.STRIPE_STARTER_PRICE_ID,
+    pro: env.STRIPE_PRO_PRICE_ID,
+    elite: env.STRIPE_ELITE_PRICE_ID,
+  };
+  return _planPriceMap;
+}
 
 /** Reverse map: Stripe Price ID → plan slug */
-export const PRICE_PLAN_MAP: Record<string, string> = Object.fromEntries(
-  Object.entries(PLAN_PRICE_MAP).map(([plan, priceId]) => [priceId, plan])
-);
+export function getPricePlanMap(): Record<string, string> {
+  if (_pricePlanMap) return _pricePlanMap;
+  _pricePlanMap = Object.fromEntries(
+    Object.entries(getPlanPriceMap()).map(([plan, priceId]) => [priceId, plan])
+  );
+  return _pricePlanMap;
+}

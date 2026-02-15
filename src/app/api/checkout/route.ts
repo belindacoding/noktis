@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { getStripe, PLAN_PRICE_MAP } from "@/lib/stripe";
+import { getStripe, getPlanPriceMap } from "@/lib/stripe";
 import { updateUserSubscription } from "@/db/queries/subscriptions";
 
 const checkoutSchema = z.object({
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
   }
 
   const { plan } = parsed.data;
-  const priceId = PLAN_PRICE_MAP[plan];
+  const priceId = getPlanPriceMap()[plan];
   if (!priceId) {
     return NextResponse.json(
       { error: "Price not configured for this plan" },
