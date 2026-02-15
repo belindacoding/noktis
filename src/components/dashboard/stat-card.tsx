@@ -45,7 +45,7 @@ export function StatCard({
           )}
         </div>
 
-        <p className="mt-2 text-[22px] font-extrabold tracking-tight text-[var(--text-primary)]">
+        <p className="mt-2 text-lg sm:text-[22px] font-extrabold tracking-tight text-[var(--text-primary)]">
           {value}
         </p>
 

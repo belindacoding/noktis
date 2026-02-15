@@ -117,7 +117,7 @@ export function Hero() {
       <div className="pointer-events-none absolute inset-0 bg-dot-pattern opacity-40" />
 
       <div className="relative mx-auto max-w-6xl px-4 pb-20 pt-20 sm:px-6 lg:px-8 lg:pt-28">
-        <div className="grid items-center gap-12 lg:grid-cols-[1fr,1.1fr] lg:gap-16">
+        <div className="grid items-center gap-8 lg:grid-cols-[1fr,1.1fr] lg:gap-16">
           {/* Left — Copy */}
           <div>
             {/* Eyebrow */}

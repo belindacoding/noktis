@@ -13,9 +13,9 @@ interface DayHeatmapProps {
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday"] as const;
 const SESSIONS = ["asian", "london_open", "london", "overlap", "new_york", "off_hours"] as const;
 
-const CELL_W = 80;
-const CELL_H = 36;
-const LABEL_LEFT = 90;
+const CELL_W = 56;
+const CELL_H = 32;
+const LABEL_LEFT = 64;
 const LABEL_TOP = 24;
 const GAP = 2;
 
@@ -50,7 +50,7 @@ export function DayHeatmap({ data }: DayHeatmapProps) {
   }
 
   return (
-    <div className="relative">
+    <div className="relative overflow-x-auto">
       <svg
         width="100%"
         viewBox={`0 0 ${svgWidth} ${svgHeight}`}

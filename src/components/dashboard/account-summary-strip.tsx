@@ -55,7 +55,7 @@ export function AccountSummaryStrip({
   }
 
   return (
-    <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-thin">
+    <div className="flex flex-col gap-3 sm:flex-row sm:overflow-x-auto pb-1 scrollbar-thin">
       {accounts.map((account) => {
         const todayPnl = accountTodayPnl[account.id] ?? 0;
         const balance = toNum(account.currentBalance) || toNum(account.initialBalance);

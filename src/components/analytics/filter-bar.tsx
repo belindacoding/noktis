@@ -38,7 +38,7 @@ export function FilterBar({ accounts }: FilterBarProps) {
   );
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
       {/* Date presets */}
       <div className="flex items-center gap-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] p-1">
         {DATE_PRESETS.map((preset) => (

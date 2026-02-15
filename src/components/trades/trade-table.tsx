@@ -137,6 +137,7 @@ export function TradeTable({
 
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)]">
+      <div className="overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
@@ -305,6 +306,7 @@ export function TradeTable({
           )}
         </TableBody>
       </Table>
+      </div>
 
       {/* Pagination footer */}
       {total > 0 && (
