@@ -143,23 +143,23 @@ export function TradeTable({
             {SORTABLE_COLUMNS.slice(0, 1).map((col) => (
               <TableHead
                 key={col.key}
-                className="cursor-pointer text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)]"
+                className="cursor-pointer text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]"
                 onClick={() => handleSort(col.key)}
               >
                 {col.label}
                 <SortIcon col={col.key} />
               </TableHead>
             ))}
-            <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)]">
+            <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Entry
             </TableHead>
-            <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)]">
+            <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Exit
             </TableHead>
             {SORTABLE_COLUMNS.slice(1, 2).map((col) => (
               <TableHead
                 key={col.key}
-                className="cursor-pointer text-right text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)]"
+                className="cursor-pointer text-right text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]"
                 onClick={() => handleSort(col.key)}
               >
                 {col.label}
@@ -169,23 +169,23 @@ export function TradeTable({
             {SORTABLE_COLUMNS.slice(2, 4).map((col) => (
               <TableHead
                 key={col.key}
-                className="cursor-pointer text-right text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)]"
+                className="cursor-pointer text-right text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]"
                 onClick={() => handleSort(col.key)}
               >
                 {col.label}
                 <SortIcon col={col.key} />
               </TableHead>
             ))}
-            <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)]">
+            <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Session
             </TableHead>
-            <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)]">
+            <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Status
             </TableHead>
             {SORTABLE_COLUMNS.slice(4).map((col) => (
               <TableHead
                 key={col.key}
-                className="cursor-pointer text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)]"
+                className="cursor-pointer text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]"
                 onClick={() => handleSort(col.key)}
               >
                 {col.label}
@@ -219,11 +219,11 @@ export function TradeTable({
                   className="cursor-pointer transition-colors hover:bg-[var(--bg-card-hover)]"
                   onClick={() => router.push(`/trades/${trade.id}`)}
                 >
-                  <TableCell className="text-[12.5px] font-medium text-[var(--text-primary)]">
+                  <TableCell className="text-[13px] font-medium text-[var(--text-primary)]">
                     <span>{trade.symbol}</span>
                     <span
                       className={cn(
-                        "ml-1.5 inline-block rounded-sm px-1.5 py-0.5 text-[10px] font-semibold uppercase",
+                        "ml-1.5 inline-block rounded-sm px-1.5 py-0.5 text-[11px] font-semibold uppercase",
                         trade.direction === "long"
                           ? "bg-[var(--color-profit-bg)] text-[var(--color-profit)] border border-[var(--color-profit-border)]"
                           : "bg-[var(--color-loss-bg)] text-[var(--color-loss)] border border-[var(--color-loss-border)]"
@@ -232,24 +232,24 @@ export function TradeTable({
                       {trade.direction === "long" ? "L" : "S"}
                     </span>
                   </TableCell>
-                  <TableCell className="tabular-nums text-[12.5px] text-[var(--text-secondary)]">
+                  <TableCell className="tabular-nums text-[13px] text-[var(--text-secondary)]">
                     {parseFloat(trade.entryPrice).toFixed(
                       trade.symbol.includes("JPY") || trade.symbol === "XAUUSD" ? 2 : 5
                     )}
                   </TableCell>
-                  <TableCell className="tabular-nums text-[12.5px] text-[var(--text-secondary)]">
+                  <TableCell className="tabular-nums text-[13px] text-[var(--text-secondary)]">
                     {trade.exitPrice
                       ? parseFloat(trade.exitPrice).toFixed(
                           trade.symbol.includes("JPY") || trade.symbol === "XAUUSD" ? 2 : 5
                         )
                       : "—"}
                   </TableCell>
-                  <TableCell className="tabular-nums text-right text-[12.5px] text-[var(--text-secondary)]">
+                  <TableCell className="tabular-nums text-right text-[13px] text-[var(--text-secondary)]">
                     {parseFloat(trade.lotSize).toFixed(2)}
                   </TableCell>
                   <TableCell
                     className={cn(
-                      "tabular-nums text-right text-[12.5px] font-medium",
+                      "tabular-nums text-right text-[13px] font-medium",
                       isProfit && "text-[var(--color-profit)]",
                       isLoss && "text-[var(--color-loss)]",
                       !isProfit && !isLoss && "text-[var(--text-muted)]"
@@ -259,7 +259,7 @@ export function TradeTable({
                   </TableCell>
                   <TableCell
                     className={cn(
-                      "tabular-nums text-right text-[12.5px] font-medium",
+                      "tabular-nums text-right text-[13px] font-medium",
                       pipsVal != null && pipsVal > 0 && "text-[var(--color-profit)]",
                       pipsVal != null && pipsVal < 0 && "text-[var(--color-loss)]",
                       (pipsVal == null || pipsVal === 0) && "text-[var(--text-muted)]"
@@ -270,7 +270,7 @@ export function TradeTable({
                   <TableCell>
                     {trade.session && (
                       <span
-                        className="inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium"
+                        className="inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium"
                         style={{
                           color: sessionColor,
                           borderColor: `${sessionColor}40`,
@@ -284,7 +284,7 @@ export function TradeTable({
                   <TableCell>
                     <span
                       className={cn(
-                        "inline-block rounded-full px-2 py-0.5 text-[10px] font-medium",
+                        "inline-block rounded-full px-2 py-0.5 text-[11px] font-medium",
                         trade.status === "closed" &&
                           "bg-[var(--bg-subtle)] text-[var(--text-secondary)]",
                         trade.status === "open" &&
@@ -296,7 +296,7 @@ export function TradeTable({
                       {trade.status}
                     </span>
                   </TableCell>
-                  <TableCell className="text-[12.5px] text-[var(--text-muted)]">
+                  <TableCell className="text-[13px] text-[var(--text-muted)]">
                     {formatDate(trade.openedAt)}
                   </TableCell>
                 </TableRow>
@@ -309,7 +309,7 @@ export function TradeTable({
       {/* Pagination footer */}
       {total > 0 && (
         <div className="flex items-center justify-between border-t border-[var(--border-default)] px-4 py-3">
-          <p className="text-[11px] text-[var(--text-muted)]">
+          <p className="text-[12px] text-[var(--text-muted)]">
             Showing {start}–{end} of {total}
           </p>
           <div className="flex items-center gap-1">

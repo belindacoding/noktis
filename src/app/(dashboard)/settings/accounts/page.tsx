@@ -1,4 +1,37 @@
-export default function SettingsAccountsPage() {
+import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
+import {
+  getAccountsByUserId,
+  getTradeCountsByAccountIds,
+} from "@/db/queries/accounts";
+import { getUserByClerkId } from "@/db/queries/users";
+import { AccountList } from "@/components/settings/account-list";
+
+export default async function SettingsAccountsPage() {
+  const { userId: clerkId } = await auth();
+  if (!clerkId) redirect("/sign-in");
+
+  const user = await getUserByClerkId(clerkId);
+  if (!user) redirect("/sign-in");
+
+  const accounts = await getAccountsByUserId(user.id);
+  const tradeCounts = await getTradeCountsByAccountIds(
+    accounts.map((a) => a.id)
+  );
+
+  const accountsWithCounts = accounts.map((account) => ({
+    id: account.id,
+    name: account.name,
+    accountType: account.accountType,
+    broker: account.broker,
+    platform: account.platform,
+    initialBalance: account.initialBalance,
+    currentBalance: account.currentBalance,
+    currency: account.currency,
+    isActive: account.isActive,
+    tradeCount: tradeCounts.get(account.id) ?? 0,
+  }));
+
   return (
     <div className="space-y-6">
       <div>
@@ -10,11 +43,7 @@ export default function SettingsAccountsPage() {
         </p>
       </div>
 
-      <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-7">
-        <div className="flex h-[300px] items-center justify-center text-[13.5px] text-[var(--text-muted)]">
-          Account management settings coming soon
-        </div>
-      </div>
+      <AccountList accounts={accountsWithCounts} />
     </div>
   );
 }

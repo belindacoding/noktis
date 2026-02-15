@@ -45,10 +45,10 @@ export function FilterBar({ accounts }: FilterBarProps) {
           <button
             key={preset.key}
             onClick={() => updateParams({ period: preset.key === "ALL" ? null : preset.key })}
-            className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors duration-150 ${
+            className={`cursor-pointer rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors duration-150 ${
               activePreset === preset.key || (preset.key === "ALL" && !searchParams.has("period"))
                 ? "bg-[var(--brand-light)] text-[var(--brand-primary)]"
-                : "text-[var(--text-faint)] hover:text-[var(--text-secondary)]"
+                : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
             }`}
           >
             {preset.label}
@@ -61,7 +61,7 @@ export function FilterBar({ accounts }: FilterBarProps) {
         <select
           value={activeAccount}
           onChange={(e) => updateParams({ accountId: e.target.value || null })}
-          className="cursor-pointer rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] outline-none transition-colors hover:border-[var(--brand-border)] focus:border-[var(--border-focus)]"
+          className="cursor-pointer rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-1.5 text-[12px] font-medium text-[var(--text-secondary)] outline-none transition-colors hover:border-[var(--brand-border)] focus:border-[var(--border-focus)]"
         >
           <option value="">All Accounts</option>
           {accounts.map((acc) => (

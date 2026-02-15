@@ -43,22 +43,22 @@ export function AccountSwitcher({ accounts }: AccountSwitcherProps) {
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
-          className="h-7 cursor-pointer gap-1.5 border-[var(--border-default)] bg-[var(--bg-card)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--brand-border)]"
+          className="h-8 cursor-pointer gap-1.5 border-[var(--border-default)] bg-[var(--bg-card)] px-2.5 text-[13px] font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--brand-border)]"
         >
-          <Wallet className="h-3 w-3 text-[var(--text-faint)]" />
+          <Wallet className="h-3.5 w-3.5 text-[var(--text-muted)]" />
           <span className="hidden truncate max-w-[120px] sm:inline">
             {activeAccount?.name || "All Accounts"}
           </span>
-          <ChevronsUpDown className="h-3 w-3 text-[var(--text-faint)]" />
+          <ChevronsUpDown className="h-3.5 w-3.5 text-[var(--text-muted)]" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-[220px]">
-        <DropdownMenuLabel className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-faint)]">
+        <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
           Trading Accounts
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {displayAccounts.length === 0 ? (
-          <DropdownMenuItem disabled className="text-[12px] text-[var(--text-muted)]">
+          <DropdownMenuItem disabled className="text-[13px] text-[var(--text-muted)]">
             No accounts yet
           </DropdownMenuItem>
         ) : (
@@ -76,8 +76,8 @@ export function AccountSwitcher({ accounts }: AccountSwitcherProps) {
                 }}
               />
               <div className="flex flex-col gap-0">
-                <span className="text-[12.5px] font-medium">{account.name}</span>
-                <span className="text-[10px] text-[var(--text-faint)]">
+                <span className="text-[13px] font-medium">{account.name}</span>
+                <span className="text-[11px] text-[var(--text-muted)]">
                   {TYPE_LABELS[account.accountType] || account.accountType}
                 </span>
               </div>
@@ -90,7 +90,7 @@ export function AccountSwitcher({ accounts }: AccountSwitcherProps) {
           onClick={() => router.push("/accounts")}
         >
           <Plus className="h-3.5 w-3.5" />
-          <span className="text-[12px]">Add Account</span>
+          <span className="text-[13px]">Add Account</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

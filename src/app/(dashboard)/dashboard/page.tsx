@@ -4,183 +4,180 @@ import {
   Target,
   BarChart3,
   ArrowLeftRight,
-  Upload,
-  BookOpen,
-  Bot,
-  ShieldCheck,
-  ArrowRight,
 } from "lucide-react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { auth } from "@clerk/nextjs/server";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { getClosedTradesByUserId } from "@/db/queries/trades";
+import { getClosedTradesByUserId, getOpenTradesByUserId } from "@/db/queries/trades";
 import { getActiveAccountsByUserId } from "@/db/queries/accounts";
 import { getActiveAlerts } from "@/db/queries/insights";
-import {
-  calculateTradeStats,
-  calculateEquityCurve,
-  calculateSessionStats,
-  toNum,
-} from "@/lib/utils/analytics";
-import { EquityCurve } from "@/components/analytics/equity-curve";
-import { SessionChart } from "@/components/analytics/session-chart";
+import { getJournalEntryByDate } from "@/db/queries/journal";
+import { calculateTradeStats, calculatePairStats, calculateSessionStats, toNum } from "@/lib/utils/analytics";
+import { calculateCompliance } from "@/lib/utils/prop-firm-rules";
+import { detectSession } from "@/lib/utils/forex";
 import { ComplianceAlertBanner } from "@/components/dashboard/compliance-alert-banner";
+import { AccountSummaryStrip } from "@/components/dashboard/account-summary-strip";
+import { OpenPositionsCard } from "@/components/dashboard/open-positions-card";
+import { SessionTimeline } from "@/components/dashboard/session-timeline";
+import { TradingPerformanceCard } from "@/components/dashboard/trading-performance-card";
+import { JournalPromptCard } from "@/components/dashboard/journal-prompt-card";
+import { AiIntelCard } from "@/components/dashboard/ai-intel-card";
+import type { Account, Trade } from "@/types";
 
-function MiniSparkline({ data, color }: { data: number[]; color: string }) {
-  const max = Math.max(...data) || 1;
-  return (
-    <div className="flex items-end gap-[2px] h-5">
-      {data.map((v, i) => (
-        <div
-          key={i}
-          className="flex-1 rounded-sm"
-          style={{
-            height: `${(v / max) * 100}%`,
-            backgroundColor: color,
-            opacity: 0.4 + (i / data.length) * 0.6,
-          }}
-        />
-      ))}
-    </div>
-  );
+const SESSION_LABELS: Record<string, string> = {
+  asian: "Asian Session",
+  london_open: "London Open",
+  london: "London Session",
+  overlap: "London/NY Overlap",
+  new_york: "New York Session",
+  off_hours: "Off Hours",
+};
+
+function getTodayDateStr(): string {
+  return new Date().toISOString().slice(0, 10);
 }
 
-function SessionHeatStrip({ sessionStats }: { sessionStats: { name: string; pct: number; color: string }[] }) {
-  return (
-    <div className="flex items-center gap-3">
-      {sessionStats.map((s) => (
-        <div key={s.name} className="flex items-center gap-1.5">
-          <span
-            className="h-2 w-2 rounded-sm"
-            style={{ backgroundColor: s.color }}
-          />
-          <span className="text-[10px] text-[var(--text-faint)]">
-            {s.name}: {s.pct}%
-          </span>
-        </div>
-      ))}
-    </div>
-  );
+function isTodayUTC(date: Date | null): boolean {
+  if (!date) return false;
+  return new Date(date).toISOString().slice(0, 10) === getTodayDateStr();
 }
 
-function QuickAction({
-  icon: Icon,
-  label,
-  description,
-  href,
-  accent,
-}: {
-  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
-  label: string;
-  description: string;
-  href: string;
-  accent: string;
-}) {
-  return (
-    <Link href={href} className="group cursor-pointer">
-      <div className="relative flex items-start gap-4 overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-5 transition-all duration-200 hover:border-[var(--brand-border)] hover:shadow-[0_2px_12px_-4px_rgba(0,0,0,0.06)]">
-        <div className="h-[2px] w-full absolute top-0 left-0" style={{ backgroundColor: accent }} />
-        <div
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-150"
-          style={{ backgroundColor: `${accent}18` }}
-        >
-          <Icon className="h-[18px] w-[18px]" style={{ color: accent }} />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between">
-            <p className="text-[13px] font-semibold text-[var(--text-primary)]">
-              {label}
-            </p>
-            <ArrowRight className="h-3.5 w-3.5 text-[var(--text-faint)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--brand-primary)]" />
-          </div>
-          <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--text-muted)]">
-            {description}
-          </p>
-        </div>
-      </div>
-    </Link>
-  );
+function computeCurrentStreak(
+  trades: Trade[],
+): { type: "win" | "loss" | "none"; count: number } {
+  const sorted = trades
+    .filter((t) => t.closedAt)
+    .sort(
+      (a, b) =>
+        new Date(b.closedAt!).getTime() - new Date(a.closedAt!).getTime(),
+    );
+
+  if (sorted.length === 0) return { type: "none", count: 0 };
+
+  const firstPnl = toNum(sorted[0].profitLoss);
+  const streakType = firstPnl > 0 ? "win" : "loss";
+  let count = 0;
+
+  for (const t of sorted) {
+    const pnl = toNum(t.profitLoss);
+    const isWin = pnl > 0;
+    if ((streakType === "win" && isWin) || (streakType === "loss" && !isWin)) {
+      count++;
+    } else {
+      break;
+    }
+  }
+
+  if (count <= 1) return { type: "none", count: 0 };
+  return { type: streakType, count };
 }
 
-function RecentTradesEmpty() {
-  return (
-    <div className="flex flex-col items-center justify-center py-10">
-      <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]">
-        <ArrowLeftRight className="h-4 w-4 text-[var(--text-muted)]" />
-      </div>
-      <p className="mt-3 text-[12.5px] font-medium text-[var(--text-secondary)]">
-        No trades yet
-      </p>
-      <p className="mt-0.5 text-[11.5px] text-[var(--text-faint)]">
-        Your recent trades will appear here
-      </p>
-    </div>
+function computeWeekComparison(trades: Trade[]) {
+  const now = new Date();
+  const utcDay = now.getUTCDay();
+  // Monday-based week: days since Monday
+  const daysSinceMonday = utcDay === 0 ? 6 : utcDay - 1;
+
+  const thisMonday = new Date(
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate() - daysSinceMonday,
+    ),
   );
+  const lastMonday = new Date(thisMonday.getTime() - 7 * 86400000);
+
+  const thisMondayStr = thisMonday.toISOString().slice(0, 10);
+  const lastMondayStr = lastMonday.toISOString().slice(0, 10);
+  const todayStr = now.toISOString().slice(0, 10);
+
+  let thisWeekPnl = 0;
+  let thisWeekTrades = 0;
+  let lastWeekPnl = 0;
+  let lastWeekTrades = 0;
+
+  for (const t of trades) {
+    if (!t.closedAt) continue;
+    const closeDate = new Date(t.closedAt).toISOString().slice(0, 10);
+
+    if (closeDate >= thisMondayStr && closeDate <= todayStr) {
+      thisWeekPnl += toNum(t.profitLoss);
+      thisWeekTrades++;
+    } else if (closeDate >= lastMondayStr && closeDate < thisMondayStr) {
+      lastWeekPnl += toNum(t.profitLoss);
+      lastWeekTrades++;
+    }
+  }
+
+  return { thisWeekPnl, lastWeekPnl, thisWeekTrades, lastWeekTrades };
 }
 
-interface RecentTrade {
-  id: string;
-  symbol: string;
-  direction: string;
-  profitLoss: string | null;
-  pips: string | null;
-  closedAt: Date | null;
-}
+function computeAccountCompliance(
+  account: Account,
+  closedTrades: Trade[],
+  openTrades: Trade[],
+) {
+  const accountTrades = closedTrades.filter((t) => t.accountId === account.id);
+  const accountOpenTrades = openTrades.filter((t) => t.accountId === account.id);
+  const todayStr = getTodayDateStr();
 
-function RecentTradesTable({ trades }: { trades: RecentTrade[] }) {
-  return (
-    <div className="divide-y divide-[var(--border-subtle)]">
-      {trades.map((t) => {
-        const pnl = toNum(t.profitLoss);
-        const pips = toNum(t.pips);
-        return (
-          <Link
-            key={t.id}
-            href={`/trades/${t.id}`}
-            className="flex items-center justify-between px-5 py-2.5 transition-colors hover:bg-[var(--bg-subtle)]"
-          >
-            <div className="flex items-center gap-3">
-              <span
-                className="flex h-6 w-6 items-center justify-center rounded text-[9px] font-bold uppercase"
-                style={{
-                  backgroundColor: t.direction === "long" ? "var(--color-profit-bg)" : "var(--color-loss-bg)",
-                  color: t.direction === "long" ? "var(--color-profit)" : "var(--color-loss)",
-                }}
-              >
-                {t.direction === "long" ? "L" : "S"}
-              </span>
-              <div>
-                <p className="text-[12px] font-semibold text-[var(--text-primary)]">{t.symbol}</p>
-                <p className="text-[10px] text-[var(--text-faint)]">
-                  {t.closedAt ? new Date(t.closedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}
-                </p>
-              </div>
-            </div>
-            <div className="text-right">
-              <p
-                className="text-[12px] font-semibold"
-                style={{ color: pnl >= 0 ? "var(--color-profit)" : "var(--color-loss)" }}
-              >
-                {pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}
-              </p>
-              <p className="text-[10px] text-[var(--text-faint)]">
-                {pips >= 0 ? "+" : ""}{pips.toFixed(1)} pips
-              </p>
-            </div>
-          </Link>
-        );
-      })}
-    </div>
+  const todayPnl = accountTrades
+    .filter((t) => t.closedAt && new Date(t.closedAt).toISOString().slice(0, 10) === todayStr)
+    .reduce((sum, t) => sum + toNum(t.profitLoss), 0);
+
+  const openPositionPnl = accountOpenTrades.reduce(
+    (sum, t) => sum + toNum(t.profitLoss),
+    0,
   );
+
+  const tradingDays = new Set(
+    accountTrades
+      .filter((t) => t.closedAt)
+      .map((t) => new Date(t.closedAt!).toISOString().slice(0, 10)),
+  ).size;
+
+  const initialBalance = toNum(account.initialBalance);
+  const currentBalance = toNum(account.currentBalance) || initialBalance;
+  const highWaterMark = Math.max(
+    initialBalance,
+    currentBalance,
+    ...accountTrades.map(() => currentBalance),
+  );
+
+  return calculateCompliance({
+    rules: {
+      maxDailyLossPct: toNum(account.maxDailyLossPct) || 5,
+      maxDailyLossAmount: account.maxDailyLossAmount ? toNum(account.maxDailyLossAmount) : undefined,
+      maxTotalLossPct: toNum(account.maxTotalLossPct) || 10,
+      maxTotalLossAmount: account.maxTotalLossAmount ? toNum(account.maxTotalLossAmount) : undefined,
+      profitTargetPct: toNum(account.profitTargetPct) || 0,
+      profitTargetAmount: account.profitTargetAmount ? toNum(account.profitTargetAmount) : undefined,
+      minTradingDays: account.minTradingDays,
+      maxTradingDays: account.maxTradingDays,
+      allowWeekendHolding: account.allowWeekendHolding ?? true,
+      allowNewsTrading: account.allowNewsTrading ?? true,
+      maxLotSize: account.maxLotSize ? toNum(account.maxLotSize) : undefined,
+    },
+    initialBalance,
+    currentBalance,
+    highWaterMark,
+    todayPnl,
+    tradingDayCount: tradingDays,
+    challengeStartDate: account.challengeStartDate ? new Date(account.challengeStartDate) : null,
+    challengeEndDate: account.challengeEndDate ? new Date(account.challengeEndDate) : null,
+    openPositionPnl,
+  });
 }
 
 export default async function DashboardPage() {
-  let trades: Awaited<ReturnType<typeof getClosedTradesByUserId>> = [];
-  let startingBalance = 10000;
+  let closedTrades: Trade[] = [];
+  let openTrades: Trade[] = [];
+  let accounts: Account[] = [];
   let alerts: Awaited<ReturnType<typeof getActiveAlerts>> = [];
+  let journalEntry: Awaited<ReturnType<typeof getJournalEntryByDate>> = undefined;
+
+  const todayStr = getTodayDateStr();
 
   try {
     const { userId: clerkId } = await auth();
@@ -189,74 +186,83 @@ export default async function DashboardPage() {
         where: eq(users.clerkId, clerkId),
       });
       if (user) {
-        trades = await getClosedTradesByUserId(user.id);
-        const accounts = await getActiveAccountsByUserId(user.id);
-        if (accounts.length > 0) {
-          startingBalance = toNum(accounts[0].initialBalance) || 10000;
-        }
-        alerts = await getActiveAlerts(user.id, 5);
+        const [ct, ot, accts, al, je] = await Promise.all([
+          getClosedTradesByUserId(user.id),
+          getOpenTradesByUserId(user.id),
+          getActiveAccountsByUserId(user.id),
+          getActiveAlerts(user.id, 5),
+          getJournalEntryByDate(user.id, todayStr),
+        ]);
+        closedTrades = ct;
+        openTrades = ot;
+        accounts = accts;
+        alerts = al;
+        journalEntry = je;
       }
     }
   } catch {
     // DB not available — show empty state
   }
 
-  const stats = calculateTradeStats(trades);
-  const equityCurve = calculateEquityCurve(trades, startingBalance);
-  const sessionStats = calculateSessionStats(trades);
-  const hasTrades = stats.totalTrades > 0;
+  // Today's closed trades
+  const todayClosedTrades = closedTrades.filter((t) => isTodayUTC(t.closedAt));
+  const todayStats = calculateTradeStats(todayClosedTrades);
+  // Per-account today P&L
+  const accountTodayPnl: Record<string, number> = {};
+  for (const t of todayClosedTrades) {
+    accountTodayPnl[t.accountId] = (accountTodayPnl[t.accountId] ?? 0) + toNum(t.profitLoss);
+  }
 
-  const recentTrades = trades.slice(0, 5).map((t) => ({
-    id: t.id,
-    symbol: t.symbol,
-    direction: t.direction,
-    profitLoss: t.profitLoss,
-    pips: t.pips,
-    closedAt: t.closedAt,
-  }));
+  // Compliance for prop firm accounts
+  const complianceResults: Record<string, { dailyLossUsedPct: number }> = {};
+  for (const account of accounts) {
+    if (account.accountType === "prop_challenge" || account.accountType === "prop_funded") {
+      const compliance = computeAccountCompliance(account, closedTrades, openTrades);
+      complianceResults[account.id] = {
+        dailyLossUsedPct: compliance.dailyLossUsedPct,
+      };
+    }
+  }
 
-  // Session percentages for heatstrip
-  const totalSessionTrades = sessionStats.reduce((s, ss) => s + ss.tradeCount, 0);
-  const sessionHeatData = [
-    {
-      name: "Asian",
-      pct: totalSessionTrades > 0
-        ? Math.round(((sessionStats.find((s) => s.session === "asian")?.tradeCount || 0) / totalSessionTrades) * 100)
-        : 0,
-      color: "var(--session-asian)",
-    },
-    {
-      name: "London",
-      pct: totalSessionTrades > 0
-        ? Math.round(
-            ((sessionStats.filter((s) => ["london", "london_open"].includes(s.session)).reduce((sum, s) => sum + s.tradeCount, 0)) / totalSessionTrades) * 100
-          )
-        : 0,
-      color: "var(--session-london)",
-    },
-    {
-      name: "NY",
-      pct: totalSessionTrades > 0
-        ? Math.round(((sessionStats.find((s) => s.session === "new_york")?.tradeCount || 0) / totalSessionTrades) * 100)
-        : 0,
-      color: "var(--session-newyork)",
-    },
-  ];
+  const recentTrades = closedTrades.slice(0, 5);
 
-  // Mini sparkline: last 8 daily P&L values
-  const sparklineData = equityCurve.length > 0
-    ? equityCurve.slice(-8).map((p) => Math.max(p.dailyPnl, 0))
-    : [0, 0, 0, 0, 0, 0, 0, 0];
+  // Performance computations
+  const currentStreak = computeCurrentStreak(closedTrades);
+  const pairStats = calculatePairStats(closedTrades);
+  const bestPair = pairStats.filter((p) => p.tradeCount >= 3).sort((a, b) => b.totalPnl - a.totalPnl)[0] ?? null;
+  const sessionStats = calculateSessionStats(closedTrades);
+  const bestSession = sessionStats.filter((s) => s.tradeCount >= 3).sort((a, b) => b.totalPnl - a.totalPnl)[0] ?? null;
+  const weekComparison = computeWeekComparison(closedTrades);
+
+  // Current session
+  const now = new Date();
+  const currentSession = detectSession(now);
+  const utcDay = now.getUTCDay();
+  const utcHour = now.getUTCHours();
+  const isWeekend =
+    (utcDay === 5 && utcHour >= 21) ||
+    utcDay === 6 ||
+    (utcDay === 0 && utcHour < 21);
+  const sessionLabel = isWeekend
+    ? "Market Closed"
+    : (SESSION_LABELS[currentSession] ?? currentSession);
+
+  // Format today's date
+  const formattedDate = new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
 
   return (
     <div className="space-y-5 animate-fade-up">
       {/* Page header */}
       <div>
         <h1 className="text-[20px] font-bold tracking-tight text-[var(--text-primary)]">
-          Dashboard
+          Command Center
         </h1>
         <p className="mt-0.5 text-[13px] text-[var(--text-muted)]">
-          Overview of your trading performance
+          {formattedDate} &middot; {sessionLabel}
         </p>
       </div>
 
@@ -273,136 +279,110 @@ export default async function DashboardPage() {
         />
       )}
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Account summary strip */}
+      <AccountSummaryStrip
+        accounts={accounts}
+        accountTodayPnl={accountTodayPnl}
+        complianceResults={complianceResults}
+      />
+
+      {/* Today's stat cards */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
-          title="Total P&L"
-          value={hasTrades ? `${stats.totalPnl >= 0 ? "+" : ""}$${stats.totalPnl.toFixed(2)}` : "$0.00"}
-          change={hasTrades ? `${stats.wins}W / ${stats.losses}L` : "No trades yet"}
-          changeType={hasTrades ? (stats.totalPnl >= 0 ? "positive" : "negative") : "neutral"}
+          title="Today's P&L"
+          value={
+            todayStats.totalTrades > 0
+              ? `${todayStats.totalPnl >= 0 ? "+" : ""}$${todayStats.totalPnl.toFixed(2)}`
+              : "$0.00"
+          }
+          change={
+            todayStats.totalTrades > 0
+              ? `${todayStats.wins}W / ${todayStats.losses}L`
+              : "No trades today"
+          }
+          changeType={
+            todayStats.totalTrades > 0
+              ? todayStats.totalPnl >= 0
+                ? "positive"
+                : "negative"
+              : "neutral"
+          }
           icon={TrendingUp}
           accent="var(--color-profit)"
-          detail={
-            <MiniSparkline
-              data={sparklineData}
-              color="var(--color-profit)"
-            />
-          }
         />
         <StatCard
-          title="Win Rate"
-          value={hasTrades ? `${stats.winRate.toFixed(1)}%` : "0%"}
-          change={hasTrades ? `PF: ${stats.profitFactor.toFixed(2)}` : "No trades yet"}
-          changeType={hasTrades ? (stats.winRate >= 50 ? "positive" : "negative") : "neutral"}
-          icon={Target}
+          title="Trades Today"
+          value={todayStats.totalTrades.toString()}
+          change={
+            todayStats.totalTrades > 0
+              ? `${todayStats.totalPips >= 0 ? "+" : ""}${todayStats.totalPips.toFixed(1)} pips`
+              : "No trades today"
+          }
+          changeType={
+            todayStats.totalTrades > 0
+              ? todayStats.totalPips >= 0
+                ? "positive"
+                : "negative"
+              : "neutral"
+          }
+          icon={BarChart3}
+          accent="var(--session-london)"
+        />
+        <StatCard
+          title="Open Positions"
+          value={openTrades.length.toString()}
+          change={
+            openTrades.length > 0
+              ? `${openTrades.length} active trade${openTrades.length === 1 ? "" : "s"}`
+              : "No open positions"
+          }
+          changeType="neutral"
+          icon={ArrowLeftRight}
           accent="var(--brand-primary)"
         />
         <StatCard
-          title="Total Pips"
-          value={hasTrades ? stats.totalPips.toFixed(1) : "0"}
-          change={hasTrades ? `Avg: ${(stats.totalPips / stats.totalTrades).toFixed(1)} pips/trade` : "No trades yet"}
-          changeType={hasTrades ? (stats.totalPips >= 0 ? "positive" : "negative") : "neutral"}
-          icon={BarChart3}
-          accent="var(--session-london)"
-          detail={<SessionHeatStrip sessionStats={sessionHeatData} />}
-        />
-        <StatCard
-          title="Total Trades"
-          value={hasTrades ? stats.totalTrades.toString() : "0"}
-          change={hasTrades ? `Best: +$${stats.bestTrade.toFixed(2)}` : "No trades yet"}
-          changeType={hasTrades ? "positive" : "neutral"}
-          icon={ArrowLeftRight}
+          title="Win Rate Today"
+          value={
+            todayStats.totalTrades > 0
+              ? `${todayStats.winRate.toFixed(0)}%`
+              : "0%"
+          }
+          change={
+            todayStats.totalTrades > 0
+              ? `PF: ${todayStats.profitFactor === Infinity ? "∞" : todayStats.profitFactor.toFixed(2)}`
+              : "No trades today"
+          }
+          changeType={
+            todayStats.totalTrades > 0
+              ? todayStats.winRate >= 50
+                ? "positive"
+                : "negative"
+              : "neutral"
+          }
+          icon={Target}
           accent="var(--session-newyork)"
         />
       </div>
 
-      {/* Two-column layout: equity curve + recent trades */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.5fr,1fr]">
-        {/* Equity Curve */}
-        <div className="overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)]">
-          <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3">
-            <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
-              Equity Curve
-            </h2>
-            <div className="flex items-center gap-1">
-              {["1W", "1M", "3M", "All"].map((period) => (
-                <button
-                  key={period}
-                  className={`cursor-pointer rounded-md px-2 py-0.5 text-[10px] font-medium transition-colors duration-150 ${
-                    period === "All"
-                      ? "bg-[var(--brand-light)] text-[var(--brand-primary)]"
-                      : "text-[var(--text-faint)] hover:text-[var(--text-secondary)]"
-                  }`}
-                >
-                  {period}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="p-5">
-            <EquityCurve data={equityCurve} />
-          </div>
-        </div>
+      {/* Session Timeline */}
+      <SessionTimeline isWeekend={isWeekend} />
 
-        {/* Recent Trades */}
-        <div className="overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)]">
-          <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3">
-            <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
-              Recent Trades
-            </h2>
-            <Link
-              href="/trades"
-              className="cursor-pointer text-[11px] font-medium text-[var(--brand-primary)] transition-colors duration-150 hover:text-[var(--brand-primary-hover)]"
-            >
-              View All
-            </Link>
-          </div>
-          {recentTrades.length > 0 ? (
-            <RecentTradesTable trades={recentTrades} />
-          ) : (
-            <RecentTradesEmpty />
-          )}
-        </div>
+      {/* AI Intelligence */}
+      <AiIntelCard totalTrades={closedTrades.length} />
+
+      {/* Three-column grid */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[2fr_1fr_1fr]">
+        <OpenPositionsCard openTrades={openTrades} recentTrades={recentTrades} />
+        <TradingPerformanceCard
+          currentStreak={currentStreak}
+          bestPair={bestPair ? { symbol: bestPair.symbol, totalPnl: bestPair.totalPnl, winRate: bestPair.winRate, tradeCount: bestPair.tradeCount } : null}
+          bestSession={bestSession ? { session: bestSession.session, totalPnl: bestSession.totalPnl, winRate: bestSession.winRate, tradeCount: bestSession.tradeCount } : null}
+          weekComparison={weekComparison}
+          totalTrades={closedTrades.length}
+        />
+        <JournalPromptCard journalEntry={journalEntry} />
       </div>
 
-      {/* Quick actions — getting started */}
-      {!hasTrades && (
-        <div>
-          <p className="mb-3 text-[11px] font-semibold uppercase tracking-widest text-[var(--text-faint)]">
-            Get Started
-          </p>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <QuickAction
-              icon={Upload}
-              label="Import Trades"
-              description="Upload MT4/MT5 CSV to import your trade history"
-              href="/trades/import"
-              accent="var(--session-london)"
-            />
-            <QuickAction
-              icon={ShieldCheck}
-              label="Set Up Prop Firm"
-              description="Configure FTMO, MFF, or other prop firm rules"
-              href="/prop-firm"
-              accent="var(--color-profit)"
-            />
-            <QuickAction
-              icon={Bot}
-              label="Meet AI Coach"
-              description="Get AI-powered insights on your trading patterns"
-              href="/ai-coach"
-              accent="var(--brand-primary)"
-            />
-            <QuickAction
-              icon={BookOpen}
-              label="Start Journal"
-              description="Log your mindset and emotions alongside trades"
-              href="/journal"
-              accent="var(--color-info)"
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

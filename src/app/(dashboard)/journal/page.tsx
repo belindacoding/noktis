@@ -1,6 +1,56 @@
-export default function JournalPage() {
+import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
+import { getUserByClerkId } from "@/db/queries/users";
+import { getJournalEntriesByMonth } from "@/db/queries/journal";
+import { getClosedTradesByUserId } from "@/db/queries/trades";
+import { JournalCalendar } from "@/components/journal/journal-calendar";
+import { JournalEntriesList } from "@/components/journal/journal-entries-list";
+
+interface PageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function JournalPage({ searchParams }: PageProps) {
+  const { userId: clerkId } = await auth();
+  if (!clerkId) redirect("/sign-in");
+
+  const user = await getUserByClerkId(clerkId);
+  if (!user) redirect("/sign-in");
+
+  const resolvedParams = await searchParams;
+  const now = new Date();
+  const year =
+    typeof resolvedParams.year === "string"
+      ? parseInt(resolvedParams.year, 10) || now.getUTCFullYear()
+      : now.getUTCFullYear();
+  const month =
+    typeof resolvedParams.month === "string"
+      ? parseInt(resolvedParams.month, 10) || now.getUTCMonth() + 1
+      : now.getUTCMonth() + 1;
+
+  // Fetch entries and trades for the month in parallel
+  const firstDay = new Date(year, month - 1, 1);
+  const lastDay = new Date(year, month, 0, 23, 59, 59, 999);
+
+  const [entries, allClosedTrades] = await Promise.all([
+    getJournalEntriesByMonth(user.id, year, month),
+    getClosedTradesByUserId(user.id),
+  ]);
+
+  // Count trades per day for this month
+  const tradeCounts: Record<string, number> = {};
+  for (const trade of allClosedTrades) {
+    if (!trade.closedAt) continue;
+    const closedDate = new Date(trade.closedAt);
+    if (closedDate >= firstDay && closedDate <= lastDay) {
+      const dateStr = closedDate.toISOString().slice(0, 10);
+      tradeCounts[dateStr] = (tradeCounts[dateStr] ?? 0) + 1;
+    }
+  }
+
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-[var(--text-primary)]">
           Trading Journal
@@ -10,10 +60,35 @@ export default function JournalPage() {
         </p>
       </div>
 
-      <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-7">
-        <div className="flex h-[400px] items-center justify-center text-[13.5px] text-[var(--text-muted)]">
-          Start journaling to track your mindset and improve discipline
+      {/* Calendar */}
+      <JournalCalendar
+        entries={entries}
+        year={year}
+        month={month}
+        tradeCounts={tradeCounts}
+      />
+
+      {/* Entries List */}
+      <div className="overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)]">
+        <div className="border-b border-[var(--border-subtle)] px-5 py-3">
+          <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
+            Entries{" "}
+            <span className="font-normal text-[var(--text-muted)]">
+              ({entries.length})
+            </span>
+          </h2>
         </div>
+
+        {entries.length === 0 ? (
+          <div className="flex h-32 items-center justify-center text-[13px] text-[var(--text-muted)]">
+            No journal entries this month. Click a day above to start.
+          </div>
+        ) : (
+          <JournalEntriesList
+            entries={entries}
+            tradeCounts={tradeCounts}
+          />
+        )}
       </div>
     </div>
   );

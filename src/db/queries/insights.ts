@@ -1,6 +1,9 @@
 import { db } from "@/db";
 import { aiInsights } from "@/db/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
+import type { InferInsertModel } from "drizzle-orm";
+
+type InsightInsert = InferInsertModel<typeof aiInsights>;
 
 export async function getInsightsByUserId(userId: string) {
   return db.query.aiInsights.findMany({
@@ -18,6 +21,38 @@ export async function getUnreadInsights(userId: string) {
     ),
     orderBy: [desc(aiInsights.createdAt)],
   });
+}
+
+export async function createInsight(data: InsightInsert) {
+  const [inserted] = await db.insert(aiInsights).values(data).returning();
+  return inserted;
+}
+
+export async function getInsightsByUserIdPaginated(
+  userId: string,
+  options: { limit?: number; offset?: number; type?: string } = {}
+) {
+  const { limit = 20, offset = 0, type } = options;
+
+  const conditions = [eq(aiInsights.userId, userId)];
+  if (type) {
+    conditions.push(eq(aiInsights.type, type));
+  }
+
+  const [rows, countResult] = await Promise.all([
+    db.query.aiInsights.findMany({
+      where: and(...conditions),
+      orderBy: [desc(aiInsights.createdAt)],
+      limit,
+      offset,
+    }),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(aiInsights)
+      .where(and(...conditions)),
+  ]);
+
+  return { insights: rows, total: countResult[0]?.count ?? 0 };
 }
 
 // ── Compliance Alert Functions ────────────────────────────────────

@@ -17,15 +17,15 @@ const hasClerk = !!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
 function UserAvatar() {
   if (hasClerk) {
     return (
-      <UserButton appearance={{ elements: { avatarBox: "h-7 w-7" } }} />
+      <UserButton appearance={{ elements: { avatarBox: "h-8 w-8" } }} />
     );
   }
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)] transition-colors duration-150 hover:border-[var(--brand-border)]">
-          <User className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+        <div className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)] transition-colors duration-150 hover:border-[var(--brand-border)]">
+          <User className="h-4 w-4 text-[var(--text-muted)]" />
         </div>
       </TooltipTrigger>
       <TooltipContent side="bottom">
@@ -41,9 +41,9 @@ function SessionTimeBadge() {
   const utcMins = now.getUTCMinutes().toString().padStart(2, "0");
 
   return (
-    <div className="hidden items-center gap-1.5 rounded-md border border-[var(--border-subtle)] px-2 py-1 sm:flex">
-      <span className="text-[10px] font-medium text-[var(--text-faint)]">UTC</span>
-      <span className="text-[11px] font-semibold tabular-nums text-[var(--text-secondary)]">
+    <div className="hidden items-center gap-1.5 rounded-md border border-[var(--border-subtle)] px-2.5 py-1.5 sm:flex">
+      <span className="text-[11px] font-medium text-[var(--text-muted)]">UTC</span>
+      <span className="text-[12px] font-semibold tabular-nums text-[var(--text-secondary)]">
         {utcHours}:{utcMins}
       </span>
     </div>
@@ -59,24 +59,24 @@ export function Header({ title, accounts = [] }: HeaderProps) {
   const toggleSidebar = useUIStore((s) => s.toggleSidebar);
 
   return (
-    <header className="flex h-12 items-center justify-between border-b border-[var(--border-default)] bg-[var(--bg-card)] px-4 lg:px-5">
+    <header className="flex h-14 items-center justify-between border-b border-[var(--border-default)] bg-[var(--bg-card)] px-4 lg:px-5">
       <div className="flex items-center gap-3">
         <Button
           variant="ghost"
           size="icon"
-          className="h-7 w-7 cursor-pointer lg:hidden"
+          className="h-8 w-8 cursor-pointer lg:hidden"
           onClick={toggleSidebar}
         >
-          <Menu className="h-4 w-4" />
+          <Menu className="h-[18px] w-[18px]" />
         </Button>
         {title && (
-          <h1 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
+          <h1 className="text-[15px] font-semibold text-[var(--text-primary)]">
             {title}
           </h1>
         )}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2.5">
         <SessionTimeBadge />
         <AccountSwitcher accounts={accounts} />
 
@@ -86,11 +86,11 @@ export function Header({ title, accounts = [] }: HeaderProps) {
             <Button
               variant="ghost"
               size="icon"
-              className="relative h-7 w-7 cursor-pointer"
+              className="relative h-8 w-8 cursor-pointer"
             >
-              <Bell className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+              <Bell className="h-4 w-4 text-[var(--text-muted)]" />
               {/* Unread dot */}
-              <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-[var(--color-loss)]" />
+              <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--color-loss)]" />
             </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom">

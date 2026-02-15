@@ -63,12 +63,21 @@ export type ForexSession =
   | "off_hours";
 
 export function detectSession(openedAt: Date): ForexSession {
+  const utcDay = openedAt.getUTCDay(); // 0=Sun, 6=Sat
   const utcHour = openedAt.getUTCHours();
+
+  // Forex market is closed from Friday 21:00 UTC to Sunday 21:00 UTC
+  const isWeekendClosed =
+    (utcDay === 5 && utcHour >= 21) || // Friday after close
+    utcDay === 6 ||                     // All Saturday
+    (utcDay === 0 && utcHour < 21);     // Sunday before open
+
+  if (isWeekendClosed) return "off_hours";
 
   if (utcHour >= 12 && utcHour < 16) return "overlap";
   if (utcHour >= 7 && utcHour < 9) return "london_open";
   if (utcHour >= 8 && utcHour < 12) return "london";
-  if (utcHour >= 16 && utcHour < 21) return "new_york";
+  if (utcHour >= 13 && utcHour < 21) return "new_york";
   if (utcHour >= 0 && utcHour < 8) return "asian";
   return "off_hours";
 }

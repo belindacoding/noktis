@@ -29,16 +29,16 @@ export function StatCard({
 
       <div className="flex flex-1 flex-col px-5 pb-4 pt-4">
         <div className="flex items-center justify-between">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)]">
+          <p className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             {title}
           </p>
           {Icon && (
             <div
-              className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors duration-150"
+              className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors duration-150"
               style={{ backgroundColor: `${accentColor}12` }}
             >
               <Icon
-                className="h-3.5 w-3.5"
+                className="h-4 w-4"
                 style={{ color: accentColor }}
               />
             </div>
@@ -52,7 +52,7 @@ export function StatCard({
         {change && (
           <p
             className={cn(
-              "mt-1 text-[11px] font-medium",
+              "mt-1 text-[12px] font-medium",
               changeType === "positive" && "text-[var(--color-profit)]",
               changeType === "negative" && "text-[var(--color-loss)]",
               changeType === "neutral" && "text-[var(--text-muted)]"

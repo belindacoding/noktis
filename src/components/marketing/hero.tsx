@@ -101,7 +101,7 @@ function MockDashboard() {
             &#10003;
           </span>
           <div>
-            <p className="text-[10px] font-semibold text-[var(--color-profit)]">FTMO Compliant</p>
+            <p className="text-[10px] font-semibold text-[var(--color-profit)]">Prop Firm Compliant</p>
             <p className="text-[9px] text-[var(--text-muted)]">Daily loss: 1.8% / 5%</p>
           </div>
         </div>
@@ -153,24 +153,6 @@ export function Hero() {
               </Link>
             </div>
 
-            {/* Social proof */}
-            <div className="animate-fade-up delay-400 mt-8 flex items-center gap-4">
-              <div className="flex -space-x-2">
-                {["#8a6d1b", "#3b82f6", "#8b5cf6", "#ef4444"].map((c, i) => (
-                  <div
-                    key={i}
-                    className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-[var(--bg-page)] text-[9px] font-bold text-white"
-                    style={{ backgroundColor: c }}
-                  >
-                    {["JK", "MT", "AL", "SR"][i]}
-                  </div>
-                ))}
-              </div>
-              <p className="text-[12.5px] text-[var(--text-muted)]">
-                <span className="font-semibold text-[var(--text-primary)]">2,400+</span> traders
-                tracking with Noktis
-              </p>
-            </div>
           </div>
 
           {/* Right — Mock Dashboard */}

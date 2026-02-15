@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { trades } from "@/db/schema";
-import { eq, and, desc, asc, between, sql, type SQL } from "drizzle-orm";
+import { eq, and, desc, asc, between, gte, sql, type SQL } from "drizzle-orm";
 import type { InferInsertModel } from "drizzle-orm";
 
 export async function getTradesByUserId(userId: string) {
@@ -55,6 +55,45 @@ export async function getClosedTradesByAccountId(accountId: string) {
     ),
     orderBy: [desc(trades.openedAt)],
   });
+}
+
+// ── Open / Recent / Top Pairs ────────────────────────────────────
+
+export async function getOpenTradesByUserId(userId: string) {
+  return db.query.trades.findMany({
+    where: and(eq(trades.userId, userId), eq(trades.status, "open")),
+    orderBy: [desc(trades.openedAt)],
+  });
+}
+
+export async function getRecentlyTradedSymbols(
+  userId: string,
+  daysBehind = 7
+): Promise<string[]> {
+  const cutoff = new Date(Date.now() - daysBehind * 24 * 60 * 60 * 1000);
+  const rows = await db
+    .selectDistinct({ symbol: trades.symbol })
+    .from(trades)
+    .where(and(eq(trades.userId, userId), gte(trades.openedAt, cutoff)));
+  return rows.map((r) => r.symbol);
+}
+
+export async function getTopTradedPairs(
+  userId: string,
+  limit = 5
+): Promise<string[]> {
+  const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+  const rows = await db
+    .select({
+      symbol: trades.symbol,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(trades)
+    .where(and(eq(trades.userId, userId), gte(trades.openedAt, cutoff)))
+    .groupBy(trades.symbol)
+    .orderBy(desc(sql`count(*)`))
+    .limit(limit);
+  return rows.map((r) => r.symbol);
 }
 
 // ── Filtered trades with pagination ───────────────────────────────

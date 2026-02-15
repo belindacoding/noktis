@@ -210,10 +210,10 @@ export function Features() {
             Built for forex
           </p>
           <h2 className="mt-3 text-[clamp(1.5rem,3vw,2.25rem)] font-bold tracking-tight text-[var(--text-primary)]">
-            Generic journals weren&apos;t built for how you trade
+            Everything you need to find your edge
           </h2>
           <p className="mt-3 text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
-            Noktis understands sessions, pips, lot sizes, and prop firm rules natively. Every feature is designed around the forex workflow.
+            Sessions, pips, lot sizes, and prop firm rules — all built in. Every feature is designed around how forex traders actually work.
           </p>
         </div>
 

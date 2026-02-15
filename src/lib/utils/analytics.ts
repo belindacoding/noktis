@@ -60,6 +60,7 @@ export interface DayOfWeekStat {
   tradeCount: number;
   winRate: number;
   totalPnl: number;
+  totalPips: number;
 }
 
 export interface DaySessionCell {
@@ -288,16 +289,18 @@ export function calculateDayOfWeekStats(rawTrades: Trade[]): DayOfWeekStat[] {
   for (const day of dayOrder) {
     const dayTrades = dayMap.get(day) || [];
     if (dayTrades.length === 0) {
-      stats.push({ day, tradeCount: 0, winRate: 0, totalPnl: 0 });
+      stats.push({ day, tradeCount: 0, winRate: 0, totalPnl: 0, totalPips: 0 });
       continue;
     }
     const wins = dayTrades.filter(isWin).length;
     const totalPnl = dayTrades.reduce((s, t) => s + toNum(t.profitLoss), 0);
+    const totalPips = dayTrades.reduce((s, t) => s + toNum(t.pips), 0);
     stats.push({
       day,
       tradeCount: dayTrades.length,
       winRate: (wins / dayTrades.length) * 100,
       totalPnl,
+      totalPips,
     });
   }
 

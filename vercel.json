@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/market-alerts",
+      "schedule": "*/15 * * * *"
+    }
+  ]
+}
