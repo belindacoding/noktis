@@ -26,7 +26,7 @@ interface EnrichedTradeRecord {
   direction: "long" | "short";
   lotSize: string;
   entryPrice: string;
-  exitPrice: string;
+  exitPrice: string | null;
   stopLoss: string | null;
   takeProfit: string | null;
   pips: string | null;
@@ -36,31 +36,38 @@ interface EnrichedTradeRecord {
   swap: string;
   rMultiple: string | null;
   openedAt: Date;
-  closedAt: Date;
-  durationMins: number;
+  closedAt: Date | null;
+  durationMins: number | null;
   session: string;
   dayOfWeek: string;
-  status: "closed";
+  status: "open" | "closed";
   externalId: string;
   importSource: string;
 }
 
 /**
- * Enrich a raw EA trade into a record ready for DB insertion
+ * Enrich a raw EA trade into a record ready for DB insertion.
+ * Handles both open and closed trades.
  */
 export function enrichEaTrade(raw: EaTrade, initialBalance: number): EnrichedTradeRecord {
   const direction: "long" | "short" = raw.type === "buy" ? "long" : "short";
   const symbol = normalizeSymbol(raw.symbol);
   const openedAt = parseMtDatetime(raw.openTime);
-  const closedAt = parseMtDatetime(raw.closeTime);
+  const isOpen = raw.status === "open" || !raw.closePrice || !raw.closeTime;
 
-  const pips = calculatePips(symbol, raw.openPrice, raw.closePrice, direction);
-  const durationMins = calculateDuration(openedAt, closedAt);
+  const closedAt = !isOpen && raw.closeTime ? parseMtDatetime(raw.closeTime) : null;
+
+  const pips =
+    raw.closePrice != null
+      ? calculatePips(symbol, raw.openPrice, raw.closePrice, direction)
+      : null;
+
+  const durationMins = closedAt ? calculateDuration(openedAt, closedAt) : null;
   const session = detectSession(openedAt);
   const dayOfWeek = getDayOfWeek(openedAt);
 
   let rMultiple: number | null = null;
-  if (raw.stopLoss && raw.stopLoss > 0) {
+  if (raw.stopLoss && raw.stopLoss > 0 && raw.closePrice) {
     rMultiple = calculateRMultiple({
       entryPrice: raw.openPrice,
       exitPrice: raw.closePrice,
@@ -77,7 +84,7 @@ export function enrichEaTrade(raw: EaTrade, initialBalance: number): EnrichedTra
     direction,
     lotSize: raw.lots.toString(),
     entryPrice: raw.openPrice.toString(),
-    exitPrice: raw.closePrice.toString(),
+    exitPrice: raw.closePrice != null ? raw.closePrice.toString() : null,
     stopLoss: raw.stopLoss ? raw.stopLoss.toString() : null,
     takeProfit: raw.takeProfit ? raw.takeProfit.toString() : null,
     pips: pips !== null ? pips.toFixed(2) : null,
@@ -91,7 +98,7 @@ export function enrichEaTrade(raw: EaTrade, initialBalance: number): EnrichedTra
     durationMins,
     session,
     dayOfWeek,
-    status: "closed",
+    status: isOpen ? "open" : "closed",
     externalId: `${raw.platform}_${raw.ticket}`,
     importSource: `ea_${raw.platform}`,
   };

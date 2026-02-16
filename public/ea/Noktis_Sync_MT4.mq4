@@ -20,6 +20,7 @@ int      g_syncedTickets[];  // Local dedup: already synced ticket numbers
 int      g_syncedCount = 0;
 datetime g_lastSync    = 0;
 string   g_endpoint;
+string   g_accountMeta;  // Cached account metadata JSON fragment
 
 //+------------------------------------------------------------------+
 //| Expert initialization                                             |
@@ -77,10 +78,20 @@ int OnInit()
       Print("Noktis: Unexpected response (HTTP ", testCode, "). Continuing anyway.");
    }
 
+   // Cache account metadata
+   string broker = AccountCompany();
+   string currency = AccountCurrency();
+   StringReplace(broker, "\"", "\\\"");
+   g_accountMeta = "\"accountNumber\":\"" + IntegerToString(AccountNumber()) + "\","
+                 + "\"platform\":\"mt4\","
+                 + "\"accountBalance\":" + DoubleToStr(AccountBalance(), 2) + ","
+                 + "\"broker\":\"" + broker + "\","
+                 + "\"accountCurrency\":\"" + currency + "\"";
+
    EventSetTimer(SyncInterval);
 
    Print("Noktis: EA initialized. Syncing every ", SyncInterval, " seconds.");
-   Print("Noktis: Account: ", AccountNumber());
+   Print("Noktis: Account: ", AccountNumber(), " | Broker: ", broker);
 
    return(INIT_SUCCEEDED);
 }
@@ -99,6 +110,17 @@ void OnDeinit(const int reason)
 //+------------------------------------------------------------------+
 void OnTimer()
 {
+   // Refresh balance in metadata each tick
+   string broker = AccountCompany();
+   string currency = AccountCurrency();
+   StringReplace(broker, "\"", "\\\"");
+   g_accountMeta = "\"accountNumber\":\"" + IntegerToString(AccountNumber()) + "\","
+                 + "\"platform\":\"mt4\","
+                 + "\"accountBalance\":" + DoubleToStr(AccountBalance(), 2) + ","
+                 + "\"broker\":\"" + broker + "\","
+                 + "\"accountCurrency\":\"" + currency + "\"";
+
+   SyncOpenOrders();
    SyncClosedOrders();
 }
 
@@ -173,11 +195,90 @@ string TradeToJson(int ticket)
    if(StringLen(OrderComment()) > 0)
       json += "\"comment\":\"" + OrderComment() + "\",";
 
-   json += "\"accountNumber\":\"" + IntegerToString(AccountNumber()) + "\",";
-   json += "\"platform\":\"mt4\"";
+   json += g_accountMeta;
    json += "}";
 
    return json;
+}
+
+//+------------------------------------------------------------------+
+//| Sync open orders to Noktis                                      |
+//+------------------------------------------------------------------+
+void SyncOpenOrders()
+{
+   int totalOrders = OrdersTotal();
+   if(totalOrders == 0)
+      return;
+
+   string tradesJson = "";
+   int count = 0;
+
+   for(int i = 0; i < totalOrders && count < 50; i++)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+
+      int type = OrderType();
+      if(type != OP_BUY && type != OP_SELL)
+         continue;
+
+      string typeStr = (type == OP_BUY) ? "buy" : "sell";
+      int digits = (int)MarketInfo(OrderSymbol(), MODE_DIGITS);
+
+      string json = "{";
+      json += "\"ticket\":" + IntegerToString(OrderTicket()) + ",";
+      json += "\"symbol\":\"" + OrderSymbol() + "\",";
+      json += "\"type\":\"" + typeStr + "\",";
+      json += "\"lots\":" + DoubleToStr(OrderLots(), 4) + ",";
+      json += "\"openPrice\":" + DoubleToStr(OrderOpenPrice(), digits) + ",";
+      json += "\"openTime\":\"" + FormatDateTime(OrderOpenTime()) + "\",";
+      json += "\"profit\":" + DoubleToStr(OrderProfit(), 2) + ",";
+      json += "\"commission\":" + DoubleToStr(OrderCommission(), 2) + ",";
+      json += "\"swap\":" + DoubleToStr(OrderSwap(), 2) + ",";
+
+      if(OrderStopLoss() > 0)
+         json += "\"stopLoss\":" + DoubleToStr(OrderStopLoss(), digits) + ",";
+      if(OrderTakeProfit() > 0)
+         json += "\"takeProfit\":" + DoubleToStr(OrderTakeProfit(), digits) + ",";
+      if(OrderMagicNumber() > 0)
+         json += "\"magicNumber\":" + IntegerToString(OrderMagicNumber()) + ",";
+      if(StringLen(OrderComment()) > 0)
+         json += "\"comment\":\"" + OrderComment() + "\",";
+
+      json += g_accountMeta + ",";
+      json += "\"status\":\"open\"";
+      json += "}";
+
+      if(count > 0)
+         tradesJson += ",";
+      tradesJson += json;
+      count++;
+   }
+
+   if(count == 0)
+      return;
+
+   string payload = "{\"trades\":[" + tradesJson + "]}";
+
+   string headers = "Content-Type: application/json\r\nAuthorization: Bearer " + ApiKey;
+   char   postData[];
+   char   result[];
+   string resultHeaders;
+
+   StringToCharArray(payload, postData, 0, WHOLE_ARRAY, CP_UTF8);
+   ArrayResize(postData, ArraySize(postData) - 1);
+
+   int httpCode = WebRequest("POST", g_endpoint, headers, 10000, postData, result, resultHeaders);
+
+   if(httpCode == 200)
+   {
+      Print("Noktis: Synced ", count, " open order(s).");
+   }
+   else if(httpCode != -1)
+   {
+      string response = CharArrayToString(result, 0, WHOLE_ARRAY, CP_UTF8);
+      Print("Noktis: Open order sync returned HTTP ", httpCode, ": ", response);
+   }
 }
 
 //+------------------------------------------------------------------+

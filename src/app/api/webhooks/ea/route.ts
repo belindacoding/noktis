@@ -95,8 +95,13 @@ export async function POST(req: Request) {
   const { trades: rawTrades } = parsed.data;
 
   // 5. Match account by accountNumber — auto-create if not found
-  const accountNumber = rawTrades[0].accountNumber;
-  const platform = rawTrades[0].platform ?? "mt4";
+  const firstTrade = rawTrades[0];
+  const accountNumber = firstTrade.accountNumber;
+  const platform = firstTrade.platform ?? "mt4";
+  const brokerRaw = firstTrade.broker ?? "";
+  const accountBalance = firstTrade.accountBalance;
+  const accountCurrency = firstTrade.accountCurrency ?? "USD";
+
   let account = await db.query.accounts.findFirst({
     where: and(
       eq(accounts.userId, apiKey.userId),
@@ -105,23 +110,74 @@ export async function POST(req: Request) {
   });
 
   if (!account) {
+    // Detect prop firm from broker name
+    const brokerLower = brokerRaw.toLowerCase();
+    const propFirmMap: Record<string, { propFirm: string; label: string }> = {
+      ftmo: { propFirm: "ftmo", label: "FTMO" },
+      myfundedfx: { propFirm: "mff", label: "MyFundedFX" },
+      "funded trader": { propFirm: "tft", label: "The Funded Trader" },
+      "e8 funding": { propFirm: "e8", label: "E8 Funding" },
+      e8markets: { propFirm: "e8", label: "E8 Funding" },
+      fundednext: { propFirm: "funded_next", label: "FundedNext" },
+    };
+
+    let detectedFirm: { propFirm: string; label: string } | null = null;
+    for (const [key, value] of Object.entries(propFirmMap)) {
+      if (brokerLower.includes(key)) {
+        detectedFirm = value;
+        break;
+      }
+    }
+
+    const isPropFirm = detectedFirm !== null;
+    const balanceStr = accountBalance ? accountBalance.toFixed(2) : "0";
+    const accountName = detectedFirm
+      ? `${detectedFirm.label} ${accountNumber}`
+      : `MT${platform === "mt5" ? "5" : "4"} Account ${accountNumber}`;
+
     const [created] = await db
       .insert(accounts)
       .values({
         userId: apiKey.userId,
-        name: `MT${platform === "mt5" ? "5" : "4"} Account ${accountNumber}`,
-        accountType: "personal",
+        name: accountName,
+        accountType: isPropFirm ? "prop_challenge" : "personal",
         platform,
         accountNumber,
-        initialBalance: "0",
-        currency: "USD",
+        broker: brokerRaw || null,
+        initialBalance: balanceStr,
+        currentBalance: balanceStr,
+        currency: accountCurrency,
+        ...(detectedFirm && {
+          propFirm: detectedFirm.propFirm,
+          propPhase: "challenge",
+          maxDailyLossPct: "5",
+          maxTotalLossPct: "10",
+          profitTargetPct: "10",
+          minTradingDays: 4,
+        }),
       })
       .returning();
     account = created;
+  } else if (toNum(account.initialBalance) === 0 && accountBalance && accountBalance > 0) {
+    // Update balance on existing account if it was auto-created with 0
+    const balanceStr = accountBalance.toFixed(2);
+    const [updated] = await db
+      .update(accounts)
+      .set({
+        initialBalance: balanceStr,
+        currentBalance: balanceStr,
+        currency: accountCurrency,
+        broker: brokerRaw || account.broker,
+        updatedAt: new Date(),
+      })
+      .where(eq(accounts.id, account.id))
+      .returning();
+    account = updated;
   }
 
-  // 6. Enrich and insert trades
+  // 6. Enrich and upsert trades
   let inserted = 0;
+  let updated = 0;
   let duplicates = 0;
   const errors: { ticket: number; error: string }[] = [];
   const accountInitialBalance = toNum(account.initialBalance);
@@ -130,22 +186,64 @@ export async function POST(req: Request) {
     try {
       const enriched = enrichEaTrade(rawTrade, accountInitialBalance);
 
-      const result = await db
-        .insert(trades)
-        .values({
-          userId: apiKey.userId,
-          accountId: account.id,
-          ...enriched,
-        })
-        .onConflictDoNothing({
-          target: [trades.accountId, trades.externalId],
-        })
-        .returning({ id: trades.id });
+      if (enriched.status === "open") {
+        // Open trades: upsert — insert new or update P&L / prices
+        const result = await db
+          .insert(trades)
+          .values({
+            userId: apiKey.userId,
+            accountId: account.id,
+            ...enriched,
+          })
+          .onConflictDoUpdate({
+            target: [trades.accountId, trades.externalId],
+            set: {
+              profitLoss: enriched.profitLoss,
+              profitLossPct: enriched.profitLossPct,
+              commission: enriched.commission,
+              swap: enriched.swap,
+              stopLoss: enriched.stopLoss,
+              takeProfit: enriched.takeProfit,
+              updatedAt: new Date(),
+            },
+          })
+          .returning({ id: trades.id });
 
-      if (result.length > 0) {
-        inserted++;
+        if (result.length > 0) {
+          updated++;
+        }
       } else {
-        duplicates++;
+        // Closed trades: upsert — update if previously open, skip if already closed
+        const result = await db
+          .insert(trades)
+          .values({
+            userId: apiKey.userId,
+            accountId: account.id,
+            ...enriched,
+          })
+          .onConflictDoUpdate({
+            target: [trades.accountId, trades.externalId],
+            set: {
+              exitPrice: enriched.exitPrice,
+              closedAt: enriched.closedAt,
+              durationMins: enriched.durationMins,
+              pips: enriched.pips,
+              profitLoss: enriched.profitLoss,
+              profitLossPct: enriched.profitLossPct,
+              commission: enriched.commission,
+              swap: enriched.swap,
+              rMultiple: enriched.rMultiple,
+              status: "closed",
+              updatedAt: new Date(),
+            },
+          })
+          .returning({ id: trades.id });
+
+        if (result.length > 0) {
+          inserted++;
+        } else {
+          duplicates++;
+        }
       }
     } catch (err) {
       errors.push({
@@ -172,6 +270,7 @@ export async function POST(req: Request) {
       data: {
         processed: rawTrades.length,
         inserted,
+        updated,
         duplicates,
         errors,
       },

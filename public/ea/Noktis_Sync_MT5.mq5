@@ -18,6 +18,7 @@ input int    MaxHistory   = 100;                             // Max historical d
 ulong    g_syncedTickets[];  // Local dedup: already synced deal tickets
 int      g_syncedCount = 0;
 string   g_endpoint;
+string   g_accountMeta;  // Cached account metadata JSON fragment
 
 //+------------------------------------------------------------------+
 //| Expert initialization                                             |
@@ -71,10 +72,20 @@ int OnInit()
       Print("Noktis: Unexpected response (HTTP ", testCode, "). Continuing anyway.");
    }
 
+   // Cache account metadata for inclusion in every trade
+   string broker = AccountInfoString(ACCOUNT_COMPANY);
+   string currency = AccountInfoString(ACCOUNT_CURRENCY);
+   StringReplace(broker, "\"", "\\\"");
+   g_accountMeta = "\"accountNumber\":\"" + IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)) + "\","
+                 + "\"platform\":\"mt5\","
+                 + "\"accountBalance\":" + DoubleToString(AccountInfoDouble(ACCOUNT_BALANCE), 2) + ","
+                 + "\"broker\":\"" + broker + "\","
+                 + "\"accountCurrency\":\"" + currency + "\"";
+
    EventSetTimer(SyncInterval);
 
    Print("Noktis: EA initialized. Syncing every ", SyncInterval, " seconds.");
-   Print("Noktis: Account: ", AccountInfoInteger(ACCOUNT_LOGIN));
+   Print("Noktis: Account: ", AccountInfoInteger(ACCOUNT_LOGIN), " | Broker: ", broker);
 
    return(INIT_SUCCEEDED);
 }
@@ -93,6 +104,17 @@ void OnDeinit(const int reason)
 //+------------------------------------------------------------------+
 void OnTimer()
 {
+   // Refresh balance in metadata each tick
+   string broker = AccountInfoString(ACCOUNT_COMPANY);
+   string currency = AccountInfoString(ACCOUNT_CURRENCY);
+   StringReplace(broker, "\"", "\\\"");
+   g_accountMeta = "\"accountNumber\":\"" + IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)) + "\","
+                 + "\"platform\":\"mt5\","
+                 + "\"accountBalance\":" + DoubleToString(AccountInfoDouble(ACCOUNT_BALANCE), 2) + ","
+                 + "\"broker\":\"" + broker + "\","
+                 + "\"accountCurrency\":\"" + currency + "\"";
+
+   SyncOpenPositions();
    SyncClosedDeals();
 }
 
@@ -135,6 +157,95 @@ string EscapeJson(string s)
    StringReplace(s, "\\", "\\\\");
    StringReplace(s, "\"", "\\\"");
    return s;
+}
+
+//+------------------------------------------------------------------+
+//| Sync open positions to Noktis                                    |
+//+------------------------------------------------------------------+
+void SyncOpenPositions()
+{
+   int totalPositions = PositionsTotal();
+   if(totalPositions == 0)
+      return;
+
+   string tradesJson = "";
+   int count = 0;
+
+   for(int i = 0; i < totalPositions && count < 50; i++)
+   {
+      ulong ticket = PositionGetTicket(i);
+      if(ticket == 0) continue;
+
+      ENUM_POSITION_TYPE posType = (ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+      string typeStr = (posType == POSITION_TYPE_BUY) ? "buy" : "sell";
+      string symbol = PositionGetString(POSITION_SYMBOL);
+      double lots = PositionGetDouble(POSITION_VOLUME);
+      double openPrice = PositionGetDouble(POSITION_PRICE_OPEN);
+      double currentPrice = PositionGetDouble(POSITION_PRICE_CURRENT);
+      double profit = PositionGetDouble(POSITION_PROFIT);
+      double swapVal = PositionGetDouble(POSITION_SWAP);
+      datetime openTime = (datetime)PositionGetInteger(POSITION_TIME);
+      double sl = PositionGetDouble(POSITION_SL);
+      double tp = PositionGetDouble(POSITION_TP);
+      long magic = (long)PositionGetInteger(POSITION_MAGIC);
+      string comment = PositionGetString(POSITION_COMMENT);
+
+      int digits = (int)SymbolInfoInteger(symbol, SYMBOL_DIGITS);
+
+      string json = "{";
+      json += "\"ticket\":" + IntegerToString((long)ticket) + ",";
+      json += "\"symbol\":\"" + symbol + "\",";
+      json += "\"type\":\"" + typeStr + "\",";
+      json += "\"lots\":" + DoubleToString(lots, 4) + ",";
+      json += "\"openPrice\":" + DoubleToString(openPrice, digits) + ",";
+      json += "\"openTime\":\"" + FormatDateTime(openTime) + "\",";
+      json += "\"profit\":" + DoubleToString(profit, 2) + ",";
+      json += "\"commission\":0.00,";
+      json += "\"swap\":" + DoubleToString(swapVal, 2) + ",";
+
+      if(sl > 0)
+         json += "\"stopLoss\":" + DoubleToString(sl, digits) + ",";
+      if(tp > 0)
+         json += "\"takeProfit\":" + DoubleToString(tp, digits) + ",";
+      if(magic > 0)
+         json += "\"magicNumber\":" + IntegerToString(magic) + ",";
+      if(StringLen(comment) > 0)
+         json += "\"comment\":\"" + EscapeJson(comment) + "\",";
+
+      json += g_accountMeta + ",";
+      json += "\"status\":\"open\"";
+      json += "}";
+
+      if(count > 0)
+         tradesJson += ",";
+      tradesJson += json;
+      count++;
+   }
+
+   if(count == 0)
+      return;
+
+   string payload = "{\"trades\":[" + tradesJson + "]}";
+
+   string headers = "Content-Type: application/json\r\nAuthorization: Bearer " + ApiKey;
+   char   postData[];
+   char   result[];
+   string resultHeaders;
+
+   StringToCharArray(payload, postData, 0, WHOLE_ARRAY, CP_UTF8);
+   ArrayResize(postData, ArraySize(postData) - 1);
+
+   int httpCode = WebRequest("POST", g_endpoint, headers, 10000, postData, result, resultHeaders);
+
+   if(httpCode == 200)
+   {
+      Print("Noktis: Synced ", count, " open position(s).");
+   }
+   else if(httpCode != -1)
+   {
+      string response = CharArrayToString(result, 0, WHOLE_ARRAY, CP_UTF8);
+      Print("Noktis: Open position sync returned HTTP ", httpCode, ": ", response);
+   }
 }
 
 //+------------------------------------------------------------------+
@@ -249,8 +360,7 @@ void SyncClosedDeals()
       if(StringLen(comment) > 0)
          json += "\"comment\":\"" + EscapeJson(comment) + "\",";
 
-      json += "\"accountNumber\":\"" + IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)) + "\",";
-      json += "\"platform\":\"mt5\"";
+      json += g_accountMeta;
       json += "}";
 
       if(count > 0)
