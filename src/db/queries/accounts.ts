@@ -81,6 +81,12 @@ export async function getAccountWithTradeCount(
   return { ...account, tradeCount: countResult?.count ?? 0 };
 }
 
+export async function getAllActiveAccounts() {
+  return db.query.accounts.findMany({
+    where: eq(accounts.isActive, true),
+  });
+}
+
 export async function getTradeCountsByAccountIds(accountIds: string[]) {
   if (accountIds.length === 0) return new Map<string, number>();
 

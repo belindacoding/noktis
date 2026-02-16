@@ -14,6 +14,7 @@ import {
   calculateRMultiple,
   normalizeSymbol,
 } from "@/lib/utils/forex";
+import { toNum } from "@/lib/utils/analytics";
 
 export async function GET(req: Request) {
   const { userId: clerkId } = await auth();
@@ -128,6 +129,15 @@ export async function POST(req: Request) {
   const session = detectSession(openedAt);
   const dayOfWeek = getDayOfWeek(openedAt);
 
+  // Compute profitLossPct if profitLoss is provided
+  let profitLossPct: string | null = null;
+  if (data.profitLoss != null) {
+    const accountInitialBalance = toNum(account.initialBalance);
+    if (accountInitialBalance > 0) {
+      profitLossPct = ((data.profitLoss / accountInitialBalance) * 100).toFixed(4);
+    }
+  }
+
   const trade = await createTrade({
     userId: user.id,
     accountId: data.accountId,
@@ -142,6 +152,10 @@ export async function POST(req: Request) {
     closedAt,
     status,
     pips: pips != null ? String(pips.toFixed(2)) : null,
+    profitLoss: data.profitLoss != null ? String(data.profitLoss.toFixed(2)) : null,
+    profitLossPct,
+    commission: data.commission != null ? String(data.commission.toFixed(2)) : "0",
+    swap: data.swap != null ? String(data.swap.toFixed(2)) : "0",
     durationMins: durationMins ?? null,
     rMultiple: rMultiple != null ? String(rMultiple) : null,
     session,

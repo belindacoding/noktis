@@ -7,6 +7,7 @@ import { rateLimit } from "@/lib/redis";
 import { getApiKeyByHash, updateApiKeyUsage } from "@/db/queries/api-keys";
 import { eaWebhookPayloadSchema } from "@/lib/validations/ea-trade";
 import { enrichEaTrade } from "@/lib/utils/trade-enrichment";
+import { toNum } from "@/lib/utils/analytics";
 import { computeAccountCompliance } from "@/lib/utils/compliance";
 import { createComplianceAlert } from "@/db/queries/insights";
 import { sendComplianceEmail } from "@/lib/utils/compliance-email";
@@ -91,10 +92,11 @@ export async function POST(req: Request) {
   let inserted = 0;
   let duplicates = 0;
   const errors: { ticket: number; error: string }[] = [];
+  const accountInitialBalance = toNum(account.initialBalance);
 
   for (const rawTrade of rawTrades) {
     try {
-      const enriched = enrichEaTrade(rawTrade);
+      const enriched = enrichEaTrade(rawTrade, accountInitialBalance);
 
       const result = await db
         .insert(trades)

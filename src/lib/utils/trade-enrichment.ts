@@ -31,6 +31,7 @@ interface EnrichedTradeRecord {
   takeProfit: string | null;
   pips: string | null;
   profitLoss: string;
+  profitLossPct: string | null;
   commission: string;
   swap: string;
   rMultiple: string | null;
@@ -47,7 +48,7 @@ interface EnrichedTradeRecord {
 /**
  * Enrich a raw EA trade into a record ready for DB insertion
  */
-export function enrichEaTrade(raw: EaTrade): EnrichedTradeRecord {
+export function enrichEaTrade(raw: EaTrade, initialBalance: number): EnrichedTradeRecord {
   const direction: "long" | "short" = raw.type === "buy" ? "long" : "short";
   const symbol = normalizeSymbol(raw.symbol);
   const openedAt = parseMtDatetime(raw.openTime);
@@ -68,6 +69,9 @@ export function enrichEaTrade(raw: EaTrade): EnrichedTradeRecord {
     });
   }
 
+  const profitLossPct =
+    initialBalance > 0 ? (raw.profit / initialBalance) * 100 : null;
+
   return {
     symbol,
     direction,
@@ -78,6 +82,7 @@ export function enrichEaTrade(raw: EaTrade): EnrichedTradeRecord {
     takeProfit: raw.takeProfit ? raw.takeProfit.toString() : null,
     pips: pips !== null ? pips.toFixed(2) : null,
     profitLoss: raw.profit.toFixed(2),
+    profitLossPct: profitLossPct !== null ? profitLossPct.toFixed(4) : null,
     commission: raw.commission.toFixed(2),
     swap: raw.swap.toFixed(2),
     rMultiple: rMultiple !== null ? rMultiple.toFixed(2) : null,
