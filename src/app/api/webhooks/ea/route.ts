@@ -109,26 +109,26 @@ export async function POST(req: Request) {
     ),
   });
 
-  if (!account) {
-    // Detect prop firm from broker name
-    const brokerLower = brokerRaw.toLowerCase();
-    const propFirmMap: Record<string, { propFirm: string; label: string }> = {
-      ftmo: { propFirm: "ftmo", label: "FTMO" },
-      myfundedfx: { propFirm: "mff", label: "MyFundedFX" },
-      "funded trader": { propFirm: "tft", label: "The Funded Trader" },
-      "e8 funding": { propFirm: "e8", label: "E8 Funding" },
-      e8markets: { propFirm: "e8", label: "E8 Funding" },
-      fundednext: { propFirm: "funded_next", label: "FundedNext" },
-    };
+  // Detect prop firm from broker name
+  const brokerLower = brokerRaw.toLowerCase();
+  const propFirmMap: Record<string, { propFirm: string; label: string }> = {
+    ftmo: { propFirm: "ftmo", label: "FTMO" },
+    myfundedfx: { propFirm: "mff", label: "MyFundedFX" },
+    "funded trader": { propFirm: "tft", label: "The Funded Trader" },
+    "e8 funding": { propFirm: "e8", label: "E8 Funding" },
+    e8markets: { propFirm: "e8", label: "E8 Funding" },
+    fundednext: { propFirm: "funded_next", label: "FundedNext" },
+  };
 
-    let detectedFirm: { propFirm: string; label: string } | null = null;
-    for (const [key, value] of Object.entries(propFirmMap)) {
-      if (brokerLower.includes(key)) {
-        detectedFirm = value;
-        break;
-      }
+  let detectedFirm: { propFirm: string; label: string } | null = null;
+  for (const [key, value] of Object.entries(propFirmMap)) {
+    if (brokerLower.includes(key)) {
+      detectedFirm = value;
+      break;
     }
+  }
 
+  if (!account) {
     const isPropFirm = detectedFirm !== null;
     const balanceStr = accountBalance ? accountBalance.toFixed(2) : "0";
     const accountName = detectedFirm
@@ -158,21 +158,38 @@ export async function POST(req: Request) {
       })
       .returning();
     account = created;
-  } else if (toNum(account.initialBalance) === 0 && accountBalance && accountBalance > 0) {
-    // Update balance on existing account if it was auto-created with 0
-    const balanceStr = accountBalance.toFixed(2);
-    const [updated] = await db
-      .update(accounts)
-      .set({
-        initialBalance: balanceStr,
-        currentBalance: balanceStr,
-        currency: accountCurrency,
-        broker: brokerRaw || account.broker,
-        updatedAt: new Date(),
-      })
-      .where(eq(accounts.id, account.id))
-      .returning();
-    account = updated;
+  } else {
+    // Update existing account: fix balance, type, and prop firm if needed
+    const needsBalanceUpdate = toNum(account.initialBalance) === 0 && accountBalance && accountBalance > 0;
+    const needsTypeUpdate = account.accountType === "personal" && detectedFirm !== null;
+
+    if (needsBalanceUpdate || needsTypeUpdate) {
+      const balanceStr = accountBalance ? accountBalance.toFixed(2) : undefined;
+      const [updated] = await db
+        .update(accounts)
+        .set({
+          ...(needsBalanceUpdate && {
+            initialBalance: balanceStr,
+            currentBalance: balanceStr,
+            currency: accountCurrency,
+          }),
+          broker: brokerRaw || account.broker,
+          ...(needsTypeUpdate && detectedFirm && {
+            name: `${detectedFirm.label} ${accountNumber}`,
+            accountType: "prop_challenge",
+            propFirm: detectedFirm.propFirm,
+            propPhase: "challenge",
+            maxDailyLossPct: "5",
+            maxTotalLossPct: "10",
+            profitTargetPct: "10",
+            minTradingDays: 4,
+          }),
+          updatedAt: new Date(),
+        })
+        .where(eq(accounts.id, account.id))
+        .returning();
+      account = updated;
+    }
   }
 
   // 6. Enrich and upsert trades
