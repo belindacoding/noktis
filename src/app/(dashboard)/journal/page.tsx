@@ -1,5 +1,4 @@
 import { auth } from "@clerk/nextjs/server";
-import { redirect } from "next/navigation";
 import { getUserByClerkId } from "@/db/queries/users";
 import { getJournalEntriesByMonth } from "@/db/queries/journal";
 import { getClosedTradesByUserId } from "@/db/queries/trades";
@@ -11,12 +10,6 @@ interface PageProps {
 }
 
 export default async function JournalPage({ searchParams }: PageProps) {
-  const { userId: clerkId } = await auth();
-  if (!clerkId) redirect("/sign-in");
-
-  const user = await getUserByClerkId(clerkId);
-  if (!user) redirect("/sign-in");
-
   const resolvedParams = await searchParams;
   const now = new Date();
   const year =
@@ -28,24 +21,35 @@ export default async function JournalPage({ searchParams }: PageProps) {
       ? parseInt(resolvedParams.month, 10) || now.getUTCMonth() + 1
       : now.getUTCMonth() + 1;
 
-  // Fetch entries and trades for the month in parallel
-  const firstDay = new Date(year, month - 1, 1);
-  const lastDay = new Date(year, month, 0, 23, 59, 59, 999);
+  let entries: Awaited<ReturnType<typeof getJournalEntriesByMonth>> = [];
+  let tradeCounts: Record<string, number> = {};
 
-  const [entries, allClosedTrades] = await Promise.all([
-    getJournalEntriesByMonth(user.id, year, month),
-    getClosedTradesByUserId(user.id),
-  ]);
+  try {
+    const { userId: clerkId } = await auth();
+    if (clerkId) {
+      const user = await getUserByClerkId(clerkId);
+      if (user) {
+        const firstDay = new Date(year, month - 1, 1);
+        const lastDay = new Date(year, month, 0, 23, 59, 59, 999);
 
-  // Count trades per day for this month
-  const tradeCounts: Record<string, number> = {};
-  for (const trade of allClosedTrades) {
-    if (!trade.closedAt) continue;
-    const closedDate = new Date(trade.closedAt);
-    if (closedDate >= firstDay && closedDate <= lastDay) {
-      const dateStr = closedDate.toISOString().slice(0, 10);
-      tradeCounts[dateStr] = (tradeCounts[dateStr] ?? 0) + 1;
+        const [ents, allClosedTrades] = await Promise.all([
+          getJournalEntriesByMonth(user.id, year, month),
+          getClosedTradesByUserId(user.id),
+        ]);
+        entries = ents;
+
+        for (const trade of allClosedTrades) {
+          if (!trade.closedAt) continue;
+          const closedDate = new Date(trade.closedAt);
+          if (closedDate >= firstDay && closedDate <= lastDay) {
+            const dateStr = closedDate.toISOString().slice(0, 10);
+            tradeCounts[dateStr] = (tradeCounts[dateStr] ?? 0) + 1;
+          }
+        }
+      }
     }
+  } catch {
+    // DB not available — show empty state
   }
 
   return (

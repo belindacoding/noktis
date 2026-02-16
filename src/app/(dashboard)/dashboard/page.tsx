@@ -23,6 +23,7 @@ import { SessionTimeline } from "@/components/dashboard/session-timeline";
 import { TradingPerformanceCard } from "@/components/dashboard/trading-performance-card";
 import { JournalPromptCard } from "@/components/dashboard/journal-prompt-card";
 import { AiIntelCard } from "@/components/dashboard/ai-intel-card";
+import { EaSetupCard } from "@/components/dashboard/ea-setup-card";
 import type { Account, Trade } from "@/types";
 
 const SESSION_LABELS: Record<string, string> = {
@@ -265,6 +266,11 @@ export default async function DashboardPage() {
           {formattedDate} &middot; {sessionLabel}
         </p>
       </div>
+
+      {/* EA setup card for new users */}
+      {closedTrades.length === 0 && accounts.length === 0 && (
+        <EaSetupCard />
+      )}
 
       {/* Compliance alerts */}
       {alerts.length > 0 && (

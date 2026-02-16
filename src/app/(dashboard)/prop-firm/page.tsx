@@ -2,7 +2,6 @@ import { auth } from "@clerk/nextjs/server";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,15 +19,21 @@ export default async function PropFirmPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const { userId: clerkId } = await auth();
-  if (!clerkId) notFound();
+  let propAccounts: Awaited<ReturnType<typeof getPropFirmAccountsByUserId>> = [];
 
-  const user = await db.query.users.findFirst({
-    where: eq(users.clerkId, clerkId),
-  });
-  if (!user) notFound();
-
-  const propAccounts = await getPropFirmAccountsByUserId(user.id);
+  try {
+    const { userId: clerkId } = await auth();
+    if (clerkId) {
+      const user = await db.query.users.findFirst({
+        where: eq(users.clerkId, clerkId),
+      });
+      if (user) {
+        propAccounts = await getPropFirmAccountsByUserId(user.id);
+      }
+    }
+  } catch {
+    // DB not available — show empty state
+  }
 
   // Empty state: no prop accounts
   if (propAccounts.length === 0) {
@@ -75,7 +80,30 @@ export default async function PropFirmPage({
   const selectedAccount =
     propAccounts.find((a) => a.id === selectedId) ?? propAccounts[0];
 
-  const result = await computeAccountCompliance(selectedAccount);
+  let result: Awaited<ReturnType<typeof computeAccountCompliance>>;
+  try {
+    result = await computeAccountCompliance(selectedAccount);
+  } catch {
+    // Compliance computation failed — show empty state
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold text-[var(--text-primary)]">
+            Prop Firm Compliance
+          </h1>
+          <p className="mt-1 text-[13.5px] text-[var(--text-muted)]">
+            Track your prop firm challenge rules and compliance
+          </p>
+        </div>
+        <div className="flex h-[200px] items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)]">
+          <p className="text-[13.5px] text-[var(--text-muted)]">
+            Unable to load compliance data. Please try refreshing the page.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   const { compliance } = result;
 
   const pnl = result.currentBalance - result.initialBalance;

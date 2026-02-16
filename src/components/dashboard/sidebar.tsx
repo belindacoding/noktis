@@ -11,6 +11,7 @@ import {
   ShieldX,
   Bot,
   BookOpen,
+  Cable,
   Settings,
   Wallet,
   X,
@@ -56,6 +57,11 @@ const NAV_ITEMS = [
     label: "Journal",
     href: "/journal",
     icon: BookOpen,
+  },
+  {
+    label: "EA Sync",
+    href: "/settings/ea-sync",
+    icon: Cable,
   },
   {
     label: "Settings",

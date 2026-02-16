@@ -3,7 +3,6 @@ import { auth } from "@clerk/nextjs/server";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Plus, Upload } from "lucide-react";
 import { getFilteredTrades } from "@/db/queries/trades";
@@ -16,38 +15,49 @@ export default async function TradesPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const { userId: clerkId } = await auth();
-  if (!clerkId) notFound();
+  let trades: Awaited<ReturnType<typeof getFilteredTrades>>["trades"] = [];
+  let total = 0;
+  let accounts: Awaited<ReturnType<typeof getAccountsByUserId>> = [];
+  let page = 1;
+  let pageSize = 20;
 
-  const user = await db.query.users.findFirst({
-    where: eq(users.clerkId, clerkId),
-  });
-  if (!user) notFound();
+  try {
+    const { userId: clerkId } = await auth();
+    if (clerkId) {
+      const user = await db.query.users.findFirst({
+        where: eq(users.clerkId, clerkId),
+      });
+      if (user) {
+        const params = await searchParams;
 
-  const params = await searchParams;
+        const filters = {
+          accountId: params.accountId || undefined,
+          symbol: params.symbol || undefined,
+          session: params.session || undefined,
+          direction: params.direction || undefined,
+          status: params.status || undefined,
+          sortBy: params.sortBy || undefined,
+          sortDir: (params.sortDir as "asc" | "desc") || undefined,
+          page: params.page ? parseInt(params.page) : undefined,
+          pageSize: params.pageSize ? parseInt(params.pageSize) : undefined,
+        };
 
-  const filters = {
-    accountId: params.accountId || undefined,
-    symbol: params.symbol || undefined,
-    session: params.session || undefined,
-    direction: params.direction || undefined,
-    status: params.status || undefined,
-    sortBy: params.sortBy || undefined,
-    sortDir: (params.sortDir as "asc" | "desc") || undefined,
-    page: params.page ? parseInt(params.page) : undefined,
-    pageSize: params.pageSize ? parseInt(params.pageSize) : undefined,
-  };
+        const [tradeResult, accts] = await Promise.all([
+          getFilteredTrades(user.id, filters),
+          getAccountsByUserId(user.id),
+        ]);
+        trades = tradeResult.trades;
+        total = tradeResult.total;
+        accounts = accts;
+        page = filters.page || 1;
+        pageSize = filters.pageSize || 20;
+      }
+    }
+  } catch {
+    // DB not available — show empty state
+  }
 
-  const [{ trades, total }, accounts] = await Promise.all([
-    getFilteredTrades(user.id, filters),
-    getAccountsByUserId(user.id),
-  ]);
-
-  const page = filters.page || 1;
-  const pageSize = filters.pageSize || 20;
   const totalPages = Math.ceil(total / pageSize);
-
-  // Collect unique symbols for the filter dropdown
   const symbols = [...new Set(trades.map((t) => t.symbol))].sort();
 
   return (

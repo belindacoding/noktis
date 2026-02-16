@@ -2,25 +2,31 @@ import { auth } from "@clerk/nextjs/server";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { notFound } from "next/navigation";
 import { getAccountsByUserId, getTradeCountsByAccountIds } from "@/db/queries/accounts";
 import { AccountCard } from "@/components/accounts/account-card";
 import { CreateAccountDialog } from "@/components/accounts/create-account-dialog";
 import { Wallet } from "lucide-react";
 
 export default async function AccountsPage() {
-  const { userId: clerkId } = await auth();
-  if (!clerkId) notFound();
+  let accounts: Awaited<ReturnType<typeof getAccountsByUserId>> = [];
+  let tradeCountMap = new Map<string, number>();
 
-  const user = await db.query.users.findFirst({
-    where: eq(users.clerkId, clerkId),
-  });
-  if (!user) notFound();
-
-  const accounts = await getAccountsByUserId(user.id);
-  const tradeCountMap = await getTradeCountsByAccountIds(
-    accounts.map((a) => a.id)
-  );
+  try {
+    const { userId: clerkId } = await auth();
+    if (clerkId) {
+      const user = await db.query.users.findFirst({
+        where: eq(users.clerkId, clerkId),
+      });
+      if (user) {
+        accounts = await getAccountsByUserId(user.id);
+        tradeCountMap = await getTradeCountsByAccountIds(
+          accounts.map((a) => a.id)
+        );
+      }
+    }
+  } catch {
+    // DB not available — show empty state
+  }
 
   return (
     <div className="space-y-5">

@@ -1,5 +1,4 @@
 import { auth } from "@clerk/nextjs/server";
-import { redirect } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { getUserByClerkId } from "@/db/queries/users";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -7,11 +6,36 @@ import { PreferencesForm } from "@/components/settings/preferences-form";
 import { DeleteAccountDialog } from "@/components/settings/delete-account-dialog";
 
 export default async function SettingsPage() {
-  const { userId: clerkId } = await auth();
-  if (!clerkId) redirect("/sign-in");
+  let user: Awaited<ReturnType<typeof getUserByClerkId>> = undefined;
 
-  const user = await getUserByClerkId(clerkId);
-  if (!user) redirect("/sign-in");
+  try {
+    const { userId: clerkId } = await auth();
+    if (clerkId) {
+      user = await getUserByClerkId(clerkId);
+    }
+  } catch {
+    // DB not available — show minimal page
+  }
+
+  if (!user) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold text-[var(--text-primary)]">
+            Settings
+          </h1>
+          <p className="mt-1 text-[13.5px] text-[var(--text-muted)]">
+            Manage your account preferences
+          </p>
+        </div>
+        <div className="flex h-[200px] items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)]">
+          <p className="text-[13.5px] text-[var(--text-muted)]">
+            Unable to load settings. Please try refreshing the page.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const initials = user.name
     ? user.name
