@@ -38,10 +38,42 @@ int OnInit()
 
    g_endpoint = ServerUrl + "/api/webhooks/ea";
 
+   // Test connectivity before starting
+   Print("Noktis: Testing connection to ", g_endpoint, " ...");
+   string testHeaders = "Authorization: Bearer " + ApiKey;
+   char   testData[];
+   char   testResult[];
+   string testResultHeaders;
+
+   int testCode = WebRequest("GET", g_endpoint, testHeaders, 10000, testData, testResult, testResultHeaders);
+
+   if(testCode == -1)
+   {
+      int err = GetLastError();
+      Print("Noktis: CONNECTION FAILED. Error ", err);
+      Print("Noktis: Make sure \"", ServerUrl, "\" is in Tools > Options > Expert Advisors > Allow WebRequest.");
+      Print("Noktis: Then RESTART MT5 completely.");
+      return(INIT_FAILED);
+   }
+   else if(testCode == 401)
+   {
+      string resp = CharArrayToString(testResult, 0, WHOLE_ARRAY, CP_UTF8);
+      Print("Noktis: CONNECTION OK but API key is invalid. Check your key in Settings > EA Sync.");
+      Print("Noktis: Server response: ", resp);
+      return(INIT_FAILED);
+   }
+   else if(testCode == 200)
+   {
+      Print("Noktis: CONNECTION OK. Connected to Noktis successfully!");
+   }
+   else
+   {
+      Print("Noktis: Unexpected response (HTTP ", testCode, "). Continuing anyway.");
+   }
+
    EventSetTimer(SyncInterval);
 
    Print("Noktis: EA initialized. Syncing every ", SyncInterval, " seconds.");
-   Print("Noktis: Endpoint: ", g_endpoint);
    Print("Noktis: Account: ", AccountInfoInteger(ACCOUNT_LOGIN));
 
    return(INIT_SUCCEEDED);
@@ -231,7 +263,14 @@ void SyncClosedDeals()
    }
 
    if(count == 0)
+   {
+      static int s_noTradeLogCount = 0;
+      s_noTradeLogCount++;
+      // Log every 12th check (~1 min at 5s interval) to avoid spam
+      if(s_noTradeLogCount % 12 == 1)
+         Print("Noktis: No new closed trades to sync. Waiting...");
       return;
+   }
 
    string payload = "{\"trades\":[" + tradesJson + "]}";
 

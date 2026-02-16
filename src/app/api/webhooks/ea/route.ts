@@ -13,6 +13,30 @@ import { createComplianceAlert } from "@/db/queries/insights";
 import { sendComplianceEmail } from "@/lib/utils/compliance-email";
 import type { InferSelectModel } from "drizzle-orm";
 
+// GET handler for connection test — EA pings this on startup
+export async function GET(req: Request) {
+  const authHeader = req.headers.get("authorization");
+  if (!authHeader?.startsWith("Bearer ")) {
+    return NextResponse.json(
+      { error: "Missing or invalid Authorization header" },
+      { status: 401 }
+    );
+  }
+
+  const rawKey = authHeader.slice(7);
+  const keyHash = hashApiKey(rawKey);
+  const apiKey = await getApiKeyByHash(keyHash);
+
+  if (!apiKey) {
+    return NextResponse.json(
+      { error: "Invalid API key" },
+      { status: 401 }
+    );
+  }
+
+  return NextResponse.json({ status: "ok", message: "Connected to Noktis" });
+}
+
 export async function POST(req: Request) {
   // 1. Auth: Extract Bearer token
   const authHeader = req.headers.get("authorization");
