@@ -70,9 +70,10 @@ export async function POST(req: Request) {
 
   const { trades: rawTrades } = parsed.data;
 
-  // 5. Match account by accountNumber
+  // 5. Match account by accountNumber — auto-create if not found
   const accountNumber = rawTrades[0].accountNumber;
-  const account = await db.query.accounts.findFirst({
+  const platform = rawTrades[0].platform ?? "mt4";
+  let account = await db.query.accounts.findFirst({
     where: and(
       eq(accounts.userId, apiKey.userId),
       eq(accounts.accountNumber, accountNumber)
@@ -80,12 +81,19 @@ export async function POST(req: Request) {
   });
 
   if (!account) {
-    return NextResponse.json(
-      {
-        error: `No account found with number "${accountNumber}". Create the account in Noktis first.`,
-      },
-      { status: 404 }
-    );
+    const [created] = await db
+      .insert(accounts)
+      .values({
+        userId: apiKey.userId,
+        name: `MT${platform === "mt5" ? "5" : "4"} Account ${accountNumber}`,
+        accountType: "personal",
+        platform,
+        accountNumber,
+        initialBalance: "0",
+        currency: "USD",
+      })
+      .returning();
+    account = created;
   }
 
   // 6. Enrich and insert trades
