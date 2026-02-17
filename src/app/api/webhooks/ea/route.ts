@@ -271,10 +271,21 @@ export async function POST(req: Request) {
     }
   }
 
-  // 7. Update API key usage stats
+  // 7. Update account's currentBalance from live EA data
+  if (accountBalance && accountBalance > 0) {
+    await db
+      .update(accounts)
+      .set({
+        currentBalance: accountBalance.toFixed(2),
+        updatedAt: new Date(),
+      })
+      .where(eq(accounts.id, account.id));
+  }
+
+  // 8. Update API key usage stats
   await updateApiKeyUsage(keyHash);
 
-  // 8. Fire-and-forget compliance check for prop firm accounts
+  // 9. Fire-and-forget compliance check for prop firm accounts
   if (
     inserted > 0 &&
     (account.accountType === "prop_challenge" ||

@@ -21,16 +21,14 @@ Noktis is a forex-first AI trading coach and journal platform for prop firm and 
 | ORM | Drizzle ORM | Schema in `src/db/schema.ts` |
 | Auth | Clerk | Middleware in `src/middleware.ts` |
 | Payments | Stripe | Checkout + Customer Portal + Webhooks |
-| File Storage | Cloudflare R2 | Trade screenshots, report exports |
-| Cache | Upstash Redis | Session cache, rate limiting, background job dedup |
-| Background Jobs | Inngest | AI analysis, daily snapshots, weekly reports, alerts |
-| AI | Anthropic Claude API (claude-sonnet-4-20250514) | Trade analysis, chat, pattern detection |
-| Email | Resend | Transactional emails, weekly digests, alerts |
+| Cache | Upstash Redis | Rate limiting, alert dedup, AI response cache |
+| Scheduled Jobs | Vercel Cron | Market alerts (`/api/cron/market-alerts`) |
+| AI | Anthropic Claude (via AI SDK + `@anthropic-ai/sdk`) | Trade analysis, chat, pattern detection, dashboard intel |
+| Email | Resend | Compliance alerts, transactional emails |
 | Charts | Recharts (standard) + D3 (custom heatmaps) | |
 | State | Zustand + TanStack Query v5 | Zustand for UI state, TanStack for server state |
 | Hosting | Vercel | Edge middleware for auth, ISR for marketing pages |
-| Analytics | PostHog | Product analytics + feature flags |
-| Validation | Zod | Shared schemas in `src/lib/validations/` |
+| Validation | Zod v4 | Shared schemas in `src/lib/validations/` |
 
 ---
 
@@ -39,36 +37,39 @@ Noktis is a forex-first AI trading coach and journal platform for prop firm and 
 ```
 noktis/
 ├── CLAUDE.md                          # This file
+├── DESIGN.md                          # Design tokens, theme, typography
 ├── .env.local                         # Local env vars (never commit)
-├── .env.example                       # Template for env vars
 ├── next.config.ts
-├── tailwind.config.ts
 ├── drizzle.config.ts
 ├── tsconfig.json
 ├── package.json
 │
 ├── public/
-│   ├── fonts/
-│   └── images/
 │
 ├── src/
 │   ├── app/                           # Next.js App Router
-│   │   ├── (marketing)/               # Public pages (landing, pricing, blog)
+│   │   ├── (marketing)/               # Public pages
+│   │   │   ├── layout.tsx
 │   │   │   ├── page.tsx               # Landing page
-│   │   │   ├── pricing/page.tsx
-│   │   │   └── blog/
+│   │   │   └── pricing/page.tsx
 │   │   │
 │   │   ├── (auth)/                    # Auth pages
+│   │   │   ├── layout.tsx
 │   │   │   ├── sign-in/[[...sign-in]]/page.tsx
 │   │   │   └── sign-up/[[...sign-up]]/page.tsx
 │   │   │
+│   │   ├── (onboarding)/              # Onboarding flow
+│   │   │   ├── layout.tsx
+│   │   │   └── onboarding/page.tsx
+│   │   │
 │   │   ├── (dashboard)/               # Protected app (requires auth)
 │   │   │   ├── layout.tsx             # Dashboard shell (sidebar + header)
+│   │   │   ├── error.tsx
 │   │   │   ├── dashboard/page.tsx     # Main overview
 │   │   │   ├── trades/
-│   │   │   │   ├── page.tsx           # Trade list
+│   │   │   │   ├── page.tsx           # Trade list with filtering/sorting
 │   │   │   │   ├── [id]/page.tsx      # Trade detail
-│   │   │   │   └── import/page.tsx    # Manual entry / CSV fallback
+│   │   │   │   └── import/page.tsx    # CSV import (placeholder, not wired up)
 │   │   │   ├── accounts/
 │   │   │   │   ├── page.tsx           # Account list
 │   │   │   │   └── [id]/page.tsx      # Account detail + prop firm rules
@@ -76,50 +77,86 @@ noktis/
 │   │   │   │   ├── page.tsx           # Full analytics dashboard
 │   │   │   │   ├── sessions/page.tsx  # Session breakdown
 │   │   │   │   ├── pairs/page.tsx     # Currency pair analysis
-│   │   │   │   └── calendar/page.tsx  # Calendar heatmap view
+│   │   │   │   └── calendar/page.tsx  # Calendar heatmap + day-of-week chart
 │   │   │   ├── prop-firm/
 │   │   │   │   └── page.tsx           # Prop firm compliance dashboard
 │   │   │   ├── ai-coach/
 │   │   │   │   ├── page.tsx           # AI insights feed
+│   │   │   │   ├── insights-list.tsx
 │   │   │   │   └── chat/page.tsx      # AI chat interface
 │   │   │   ├── journal/
 │   │   │   │   └── page.tsx           # Daily journal entries
 │   │   │   └── settings/
-│   │   │       ├── page.tsx           # General settings
+│   │   │       ├── page.tsx           # General settings (preferences)
 │   │   │       ├── accounts/page.tsx  # Account management
-│   │   │       └── billing/page.tsx   # Stripe portal
+│   │   │       ├── billing/page.tsx   # Stripe portal
+│   │   │       └── ea-sync/page.tsx   # EA API key management
 │   │   │
 │   │   ├── api/                       # API Routes
+│   │   │   ├── accounts/
+│   │   │   │   ├── route.ts           # CRUD accounts
+│   │   │   │   └── [id]/route.ts
 │   │   │   ├── trades/
 │   │   │   │   ├── route.ts           # CRUD trades
-│   │   │   │   └── import/route.ts    # CSV import endpoint (fallback)
-│   │   │   ├── accounts/route.ts
-│   │   │   ├── api-keys/route.ts      # EA API key management
-│   │   │   ├── analytics/route.ts     # Aggregated analytics queries
+│   │   │   │   └── [id]/route.ts
 │   │   │   ├── ai/
-│   │   │   │   ├── insights/route.ts  # Get/generate AI insights
-│   │   │   │   └── chat/route.ts      # AI chat (streaming)
-│   │   │   ├── webhooks/
-│   │   │   │   ├── stripe/route.ts
-│   │   │   │   ├── clerk/route.ts
-│   │   │   │   └── ea/route.ts        # EA trade sync webhook (primary ingestion)
-│   │   │   └── inngest/route.ts       # Inngest function handler
+│   │   │   │   ├── chat/route.ts      # AI chat (streaming)
+│   │   │   │   ├── chat/suggestions/route.ts
+│   │   │   │   ├── dashboard-intel/route.ts
+│   │   │   │   └── insights/route.ts  # Get/generate AI insights
+│   │   │   ├── alerts/[id]/route.ts   # Dismiss/read alerts
+│   │   │   ├── api-keys/
+│   │   │   │   ├── route.ts           # EA API key management
+│   │   │   │   └── [id]/route.ts
+│   │   │   ├── billing/portal/route.ts
+│   │   │   ├── checkout/route.ts      # Stripe checkout session
+│   │   │   ├── compliance/route.ts    # Compliance data endpoint
+│   │   │   ├── cron/market-alerts/route.ts  # Vercel Cron: daily market alerts
+│   │   │   ├── journal/route.ts
+│   │   │   ├── onboarding/
+│   │   │   │   ├── preferences/route.ts
+│   │   │   │   └── complete/route.ts
+│   │   │   ├── settings/
+│   │   │   │   ├── account/route.ts
+│   │   │   │   └── preferences/route.ts
+│   │   │   └── webhooks/
+│   │   │       ├── clerk/route.ts     # Clerk user sync
+│   │   │       ├── ea/route.ts        # EA trade sync (primary ingestion)
+│   │   │       └── stripe/route.ts    # Stripe payment events
 │   │   │
 │   │   ├── layout.tsx                 # Root layout
-│   │   └── globals.css                # Tailwind + custom design tokens
+│   │   ├── globals.css                # Tailwind + custom design tokens
+│   │   ├── error.tsx                  # Root error boundary
+│   │   ├── global-error.tsx           # Global error boundary
+│   │   ├── loading.tsx                # Root loading fallback
+│   │   └── not-found.tsx              # Custom 404
 │   │
 │   ├── components/
-│   │   ├── ui/                        # shadcn/ui components
+│   │   ├── ui/                        # shadcn/ui primitives
 │   │   ├── dashboard/
 │   │   │   ├── sidebar.tsx
 │   │   │   ├── header.tsx
 │   │   │   ├── stat-card.tsx
-│   │   │   └── account-switcher.tsx
+│   │   │   ├── account-switcher.tsx
+│   │   │   ├── account-summary-strip.tsx
+│   │   │   ├── ai-intel-card.tsx
+│   │   │   ├── ai-nudge-card.tsx
+│   │   │   ├── compliance-alert-banner.tsx
+│   │   │   ├── journal-prompt-card.tsx
+│   │   │   ├── open-positions-card.tsx
+│   │   │   ├── session-timeline.tsx
+│   │   │   └── trading-performance-card.tsx
 │   │   ├── trades/
 │   │   │   ├── trade-table.tsx
-│   │   │   ├── trade-form.tsx
-│   │   │   ├── csv-uploader.tsx
-│   │   │   └── trade-detail-modal.tsx
+│   │   │   ├── trade-filters.tsx
+│   │   │   ├── trade-detail-cards.tsx
+│   │   │   └── delete-trade-button.tsx
+│   │   ├── accounts/
+│   │   │   ├── account-card.tsx
+│   │   │   ├── account-info-card.tsx
+│   │   │   ├── create-account-dialog.tsx
+│   │   │   ├── delete-account-button.tsx
+│   │   │   └── prop-rules-card.tsx
 │   │   ├── analytics/
 │   │   │   ├── analytics-card.tsx     # Reusable card wrapper
 │   │   │   ├── chart-tooltip.tsx      # Recharts custom tooltip
@@ -132,61 +169,94 @@ noktis/
 │   │   │   └── calendar-view.tsx      # Month grid with PnL tinting
 │   │   ├── prop-firm/
 │   │   │   ├── compliance-gauge.tsx
-│   │   │   ├── rule-tracker.tsx
-│   │   │   └── risk-alert.tsx
+│   │   │   ├── compliance-status-badge.tsx
+│   │   │   ├── compliance-alert-timeline.tsx
+│   │   │   └── prop-firm-account-selector.tsx
 │   │   ├── ai/
 │   │   │   ├── insight-card.tsx
+│   │   │   ├── insights-actions.tsx
 │   │   │   ├── chat-interface.tsx
-│   │   │   └── weekly-summary.tsx
-│   │   └── marketing/
-│   │       ├── hero.tsx
-│   │       ├── features.tsx
-│   │       └── pricing-table.tsx
+│   │   │   ├── markdown-message.tsx
+│   │   │   └── tool-invocation-indicator.tsx
+│   │   ├── journal/
+│   │   │   ├── journal-calendar.tsx
+│   │   │   ├── journal-entries-list.tsx
+│   │   │   ├── journal-entry-dialog.tsx
+│   │   │   └── mood-icons.tsx
+│   │   ├── onboarding/
+│   │   │   └── onboarding-wizard.tsx  # 4-step onboarding flow
+│   │   ├── settings/
+│   │   │   ├── account-list.tsx
+│   │   │   ├── delete-account-dialog.tsx
+│   │   │   ├── ea-sync-panel.tsx
+│   │   │   └── preferences-form.tsx
+│   │   ├── marketing/
+│   │   │   ├── hero.tsx
+│   │   │   ├── features.tsx
+│   │   │   └── pricing-table.tsx
+│   │   ├── providers/
+│   │   │   └── query-provider.tsx     # TanStack Query provider
+│   │   └── theme-toggle.tsx
 │   │
 │   ├── db/
 │   │   ├── schema.ts                  # Drizzle schema (all tables)
-│   │   ├── migrations/                # Drizzle migrations
 │   │   ├── index.ts                   # DB client singleton
-│   │   └── queries/                   # Reusable query functions
+│   │   ├── seed.ts                    # Demo data seeder
+│   │   └── queries/
 │   │       ├── trades.ts
 │   │       ├── accounts.ts
 │   │       ├── analytics.ts
-│   │       └── insights.ts
+│   │       ├── insights.ts
+│   │       ├── api-keys.ts
+│   │       ├── journal.ts
+│   │       ├── market-alerts.ts
+│   │       ├── subscriptions.ts
+│   │       └── users.ts
 │   │
 │   ├── lib/
 │   │   ├── validations/               # Zod schemas
 │   │   │   ├── trade.ts
 │   │   │   ├── account.ts
-│   │   │   └── prop-firm.ts
+│   │   │   ├── prop-firm.ts
+│   │   │   ├── ea-trade.ts
+│   │   │   ├── ai.ts
+│   │   │   ├── journal.ts
+│   │   │   └── onboarding.ts
 │   │   ├── utils/
 │   │   │   ├── forex.ts               # Pip calc, session detection, pair utils
-│   │   │   ├── prop-firm-rules.ts     # Compliance engine + presets
-│   │   │   ├── csv-parser.ts          # MT4/MT5/cTrader CSV parsers (fallback)
-│   │   │   └── analytics.ts           # Trade stats, equity curve, session/pair/calendar computations
+│   │   │   ├── analytics.ts           # Trade stats, equity curve, session/pair/calendar
+│   │   │   ├── prop-firm-rules.ts     # Compliance engine + prop firm presets
+│   │   │   ├── compliance.ts          # Account compliance computation
+│   │   │   ├── compliance-email.ts    # Compliance alert email delivery
+│   │   │   ├── trade-enrichment.ts    # Enrich raw EA trades for DB insertion
+│   │   │   ├── csv-parser.ts          # MT4 CSV parser (fallback, not wired up)
+│   │   │   └── date-range.ts          # Date range utilities
 │   │   ├── ai/
 │   │   │   ├── client.ts              # Anthropic SDK setup
 │   │   │   ├── prompts.ts             # System prompts for different AI tasks
 │   │   │   ├── insights-generator.ts  # Generate insights from trade data
-│   │   │   └── chat-handler.ts        # Handle AI chat with trade context
-│   │   ├── chart-config.ts             # Recharts theme colors + axis/tooltip styles
-│   │   ├── stripe.ts                  # Stripe helpers
+│   │   │   ├── chat-handler.ts        # Handle AI chat with trade context
+│   │   │   ├── chat-tools.ts          # Tool definitions for AI chat
+│   │   │   ├── build-trading-context.ts  # Build context for AI from trade data
+│   │   │   └── dashboard-intel.ts     # AI-powered dashboard intelligence
+│   │   ├── market/                    # Market data utilities
+│   │   │   ├── alert-generator.ts
+│   │   │   ├── calendar.ts
+│   │   │   ├── market-context.ts
+│   │   │   ├── prices.ts
+│   │   │   └── types.ts
+│   │   ├── chart-config.ts            # Recharts theme colors + axis/tooltip styles
+│   │   ├── stripe.ts                  # Stripe client setup
 │   │   ├── resend.ts                  # Email helpers
 │   │   ├── redis.ts                   # Upstash Redis client
-│   │   └── r2.ts                      # Cloudflare R2 helpers
-│   │
-│   ├── inngest/
-│   │   ├── client.ts                  # Inngest client
-│   │   └── functions/
-│   │       ├── daily-snapshot.ts      # Nightly account snapshot
-│   │       ├── weekly-report.ts       # Weekly AI summary generation
-│   │       ├── compliance-check.ts    # Real-time prop firm compliance
-│   │       └── insight-generation.ts  # Pattern detection pipeline
+│   │   ├── api-keys.ts               # API key hashing utilities
+│   │   ├── env.ts                     # Environment variable validation
+│   │   └── utils.ts                   # cn() utility
 │   │
 │   ├── hooks/
-│   │   ├── use-trades.ts
-│   │   ├── use-accounts.ts
-│   │   ├── use-analytics.ts
-│   │   └── use-ai-chat.ts
+│   │   ├── use-ai-chat.ts
+│   │   ├── use-dashboard-intel.ts
+│   │   └── use-insights.ts
 │   │
 │   ├── stores/
 │   │   ├── ui-store.ts               # Sidebar state, modals, etc.
@@ -197,17 +267,7 @@ noktis/
 │   │
 │   └── middleware.ts                  # Clerk auth middleware
 │
-├── supabase/
-│   ├── migrations/                    # SQL migrations
-│   └── seed.sql                       # Demo data for development
-│
-└── tests/
-    ├── unit/
-    │   ├── forex-utils.test.ts
-    │   ├── csv-parser.test.ts
-    │   └── prop-firm-rules.test.ts
-    └── e2e/
-        └── trade-import.test.ts
+└── (no test infrastructure yet)
 ```
 
 ---
@@ -219,7 +279,7 @@ noktis/
 - Prefer `const` over `let`. Never use `var`.
 - Use arrow functions for callbacks, named functions for top-level exports.
 - Use early returns to reduce nesting.
-- Colocate related code. Tests live next to their source files or in `/tests`.
+- Colocate related code.
 
 ### React / Next.js
 - Default to Server Components. Only add `"use client"` when you need interactivity, hooks, or browser APIs.
@@ -241,28 +301,30 @@ noktis/
 - Always use parameterized queries. Never interpolate user input.
 
 ### API Routes
+- Auth pattern: `auth()` -> `clerkId` -> `db.query.users.findFirst(where: eq(users.clerkId, clerkId))`
 - Validate all input with Zod schemas from `src/lib/validations/`.
 - Return consistent response shape: `{ data, error, meta }`.
 - Use appropriate HTTP status codes.
 - Rate limit expensive endpoints via Upstash Redis.
 
 ### AI Integration
+- Using AI SDK v6 (`ai` + `@ai-sdk/react` + `@ai-sdk/anthropic`).
+- `useChat` uses `transport` option (e.g. `TextStreamChatTransport`) instead of `api` prop.
+- Messages use `parts` array (with `{ type: "text", text: "..." }`) instead of `content` string.
 - NEVER send raw trade data to Claude API. Always pre-aggregate into structured summaries first.
-- Use structured JSON output (tool_use) for parseable responses.
 - System prompts live in `src/lib/ai/prompts.ts`. Keep them versioned.
 - Cache AI responses for identical data inputs (Upstash Redis, 1hr TTL).
 - Stream responses for chat interface using `ai` SDK's `streamText`.
 
 ### Styling
 - Tailwind CSS only. No CSS modules, styled-components, or inline styles.
-- Follow `DESIGN.md` for theme and color tokens. If no `DESIGN.md` exists, propose one.
+- Follow `DESIGN.md` for theme and color tokens.
 - Mobile-first responsive design. Test at 375px, 768px, 1280px.
 - Use `cn()` utility (from shadcn) for conditional class merging.
 
 ### Error Handling
 - Wrap async operations in try/catch.
 - Use `error.tsx` boundary components for route-level errors.
-- Log errors to console in development, to PostHog in production.
 - Show user-friendly error messages via toast (sonner).
 
 ### Git Conventions
@@ -341,70 +403,39 @@ ANTHROPIC_API_KEY=
 UPSTASH_REDIS_REST_URL=
 UPSTASH_REDIS_REST_TOKEN=
 
-# Cloudflare R2
-R2_ACCESS_KEY_ID=
-R2_SECRET_ACCESS_KEY=
-R2_BUCKET_NAME=
-R2_ENDPOINT=
-
 # Resend
 RESEND_API_KEY=
-
-# Inngest
-INNGEST_EVENT_KEY=
-INNGEST_SIGNING_KEY=
-
-# PostHog
-NEXT_PUBLIC_POSTHOG_KEY=
-NEXT_PUBLIC_POSTHOG_HOST=
 ```
 
 ---
 
-## MVP Scope (Phase 1)
+## What's Built (MVP Complete)
 
-Build these features first, in this order:
+All core MVP features are implemented:
 
-### Sprint 1: Foundation ✅
-1. Project scaffolding (Next.js + Tailwind + shadcn)
-2. Clerk auth integration
-3. Database schema + Drizzle setup
-4. Dashboard layout shell (sidebar, header, account switcher)
-5. Landing page (Obsidian & Ivory design system)
+- **Foundation**: Next.js 16 + Tailwind v4 + shadcn/ui, Clerk auth, Drizzle + Supabase, dashboard shell, landing page
+- **Trade Management**: Manual trade entry, EA auto-sync via webhook (primary ingestion), API key management, trade list with filters, trade detail pages
+- **Analytics**: Dashboard overview with stat cards + equity curve + session bars, full analytics page, session/pair/calendar breakdown pages, D3 heatmap
+- **Prop Firm Compliance**: Account setup with FTMO/MFF/TFT/E8/FundedNext presets, compliance dashboard with SVG gauges, risk alert system (in-app + email), real-time compliance checks on EA sync
+- **AI Coach**: AI insights feed with generation, streaming chat with trade context + tools, dashboard intelligence, chat suggestions
+- **Journal**: Daily journal entries with mood tracking, calendar view
+- **Payments**: Stripe checkout + customer portal + webhooks, 4-tier pricing page
+- **Onboarding**: 4-step wizard (preferences, account setup, EA config, complete)
+- **Market Data**: Daily market alerts via Vercel Cron
+- **Stability**: Error boundaries at root/dashboard/marketing levels, loading skeletons, env validation, custom 404
 
-### Sprint 2: Trade Management + EA Sync ✅
-1. Manual trade entry form (with forex-specific fields)
-2. EA auto-sync via webhook (`/api/webhooks/ea`) — primary data ingestion
-3. API key management for EA authentication
-4. Trade list view with filtering/sorting
-5. Trade detail page
-6. CSV import (MT4/MT5 — fallback method)
-
-### Sprint 3: Analytics ✅
-1. Dashboard overview (stat cards, equity curve, session bars, recent trades)
-2. Analytics overview (equity curve, session chart, pair breakdown, day heatmap)
-3. Session performance breakdown page
-4. Currency pair analysis page
-5. Calendar view with month navigation + day-of-week bar chart
-
-### Sprint 4: Prop Firm + Launch (Next)
-1. Prop firm account setup (with FTMO/MFF presets)
-2. Compliance dashboard (gauges, progress bars)
-3. Risk alert system (in-app + email)
-4. Stripe integration + pricing page
-5. Onboarding flow
+### Not yet wired up
+- CSV import page (`trades/import/page.tsx`) — parser exists but UI is a placeholder
+- No test infrastructure (unit or e2e)
 
 ---
 
 ## Design
 
 Design tokens, theme, typography, and spacing are defined in a separate file:
-→ **`DESIGN.md`** (in project root)
+-> **`DESIGN.md`** (in project root)
 
-Claude Code should read `DESIGN.md` before building any UI components. If `DESIGN.md` does not exist yet, ask the user for design direction before proceeding.
-
-When a `DESIGN.md` is present, follow it strictly for all visual decisions (colors, fonts, spacing, border-radius, etc.). When it is absent, use the **frontend-design skill** and your own judgment to create a distinctive, high-quality design — then propose a `DESIGN.md` for the user to approve.
-
+Claude Code should read `DESIGN.md` before building any UI components. Follow it strictly for all visual decisions (colors, fonts, spacing, border-radius, etc.).
 
 ---
 
@@ -415,17 +446,14 @@ When a `DESIGN.md` is present, follow it strictly for all visual decisions (colo
 npm run dev                    # Start dev server
 npm run db:generate            # Generate Drizzle migrations
 npm run db:migrate             # Run migrations
+npm run db:push                # Push schema directly (dev shortcut)
 npm run db:seed                # Seed demo data
 npm run db:studio              # Open Drizzle Studio
 
-# Testing
-npm run test                   # Run unit tests
-npm run test:e2e               # Run E2E tests
-
-# Build
+# Build & Lint
 npm run build                  # Production build
 npm run lint                   # ESLint
-npm run typecheck              # TypeScript check
+npm run typecheck              # TypeScript check (tsc --noEmit)
 ```
 
 ---
@@ -434,7 +462,7 @@ npm run typecheck              # TypeScript check
 
 1. **Always check existing code before creating new files.** Don't duplicate functionality.
 2. **Follow the file structure above.** Don't create files outside the defined structure unless explicitly asked.
-3. **Design follows DESIGN.md.** If it exists, follow it for all visual decisions. If not, use the frontend-design skill and propose one.
+3. **Design follows DESIGN.md.** Follow it for all visual decisions.
 4. **Forex-first thinking.** Every analytics feature should consider forex-specific nuances (sessions, pips, lot sizes, JPY pairs, swap).
 5. **Prop firm compliance is safety-critical.** Users lose real money ($100-500+) if rules are violated. Triple-check compliance calculations.
 6. **AI calls are expensive.** Always pre-aggregate data, cache results, and batch where possible.
