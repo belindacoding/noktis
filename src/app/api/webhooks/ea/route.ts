@@ -109,8 +109,9 @@ export async function POST(req: Request) {
     ),
   });
 
-  // Detect prop firm from broker name
-  const brokerLower = brokerRaw.toLowerCase();
+  // Detect prop firm from broker name (check both EA payload and existing DB value)
+  const brokerForDetection = brokerRaw || account?.broker || "";
+  const brokerLower = brokerForDetection.toLowerCase();
   const propFirmMap: Record<string, { propFirm: string; label: string }> = {
     ftmo: { propFirm: "ftmo", label: "FTMO" },
     myfundedfx: { propFirm: "mff", label: "MyFundedFX" },
