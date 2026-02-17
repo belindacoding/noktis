@@ -193,13 +193,6 @@ function SidebarContent({ alertCount = 0, complianceStatus = "compliant" }: Side
               />
               {item.label}
 
-              {/* Badge for AI Coach */}
-              {item.label === "AI Coach" && (
-                <span className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--brand-primary)] px-1 text-[10px] font-bold text-white">
-                  3
-                </span>
-              )}
-
               {/* Badge for Prop Firm alerts */}
               {item.label === "Prop Firm" && alertCount > 0 && (
                 <span className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--color-loss)] px-1 text-[10px] font-bold text-white">
