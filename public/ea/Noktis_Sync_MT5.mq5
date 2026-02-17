@@ -11,7 +11,7 @@
 //--- Input parameters
 input string ApiKey       = "";                              // Noktis API Key
 input string ServerUrl    = "https://noktis.ai";         // Noktis Server URL
-input int    SyncInterval = 5;                               // Sync interval (seconds)
+input int    SyncInterval = 15;                              // Sync interval (seconds)
 input int    MaxHistory   = 100;                             // Max historical deals to check
 
 //--- Global variables
